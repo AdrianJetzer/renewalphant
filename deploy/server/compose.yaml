@@ -3,21 +3,20 @@
 name: vertrags-waechter
 
 services:
+  # Keine Ports: Der Caddy des Servers hält 80/443 mit TLS und leitet beide Namen über das Netz proxy hierher.
   caddy:
     image: caddy:2.11.9-alpine
     restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
     environment:
       APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN fehlt in .env}
       NTFY_DOMAIN: ${NTFY_DOMAIN:?NTFY_DOMAIN fehlt in .env}
-      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL fehlt in .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-daten:/data
-      - caddy-config:/config
+    networks:
+      default:
+      proxy:
+        # Unter diesem Namen findet der vordere Caddy uns.
+        aliases: [waechter-caddy]
     depends_on:
       frontend: { condition: service_healthy }
       backend: { condition: service_healthy }
@@ -62,7 +61,11 @@ services:
       timeout: 3s
       retries: 3
 
+networks:
+  # Das Netz des Caddy auf dem Server; es gibt es schon, compose legt es nicht an.
+  proxy:
+    external: true
+    name: ${PROXY_NETZ:-web}
+
 volumes:
-  caddy-daten:
-  caddy-config:
   ntfy-daten:

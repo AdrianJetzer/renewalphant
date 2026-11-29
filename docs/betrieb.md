@@ -5,10 +5,12 @@ Wie der Vertrags-Wächter auf dem Server läuft, wie er dort hinkommt und wie di
 ```
 Push auf main ──► CI: Tests ──► Images nach GHCR (Tag = Commit-SHA) ──► SSH: deploy.sh <sha>
 
-Server /srv/vertrags-waechter
-  Caddy  :443 ── waechter.example.ch ──► frontend (statisches Bundle)
-                                    └─► /api/* ► backend ── daten/waechter.db (SQLite)
-                ── ntfy.example.ch ─────► ntfy (nur mit Anmeldung)
+Server
+  Caddy des Servers :443 (TLS) ──Netz web──► waechter-caddy
+/srv/vertrags-waechter
+  waechter-caddy :80 ── waechter.2-29-223-205.sslip.io ──► frontend (statisches Bundle)
+                                                     └─► /api/* ► backend ── daten/waechter.db (SQLite)
+                     ── ntfy.2-29-223-205.sslip.io ─────► ntfy (nur mit Anmeldung)
   Cron 02:30 ── backup.sh ──► backup/waechter-<Zeitpunkt>.db (die letzten 7)
 
 Mac  launchd stündlich ── backup-abholen.sh ──► ~/Backups/vertrags-waechter (die letzten 30)
@@ -32,20 +34,37 @@ Gearbeitet wird als Nutzer `deploy`, der in der Gruppe `docker` ist und die UID 
 sudo mkdir -p /srv/vertrags-waechter/daten /srv/vertrags-waechter/backup && sudo chown -R deploy:deploy /srv/vertrags-waechter
 ```
 
-Die Ports 80 und 443 (TCP und UDP) müssen offen sein, sonst keine.
+### Namen und TLS
 
-### DNS
-
-Zwei A-Einträge (und AAAA-Einträge, falls der Server IPv6 hat) auf die Server-IP:
+Der Wächter läuft auf dem Specrun-Server (Hetzner, `2.29.223.205`). Die Namen kommen von sslip.io, das jeden Namen `<irgendwas>.2-29-223-205.sslip.io` auf diese IP auflöst. Eigene DNS-Einträge braucht es also nicht:
 
 | Name | Zweck |
 |---|---|
-| `waechter.example.ch` | die App (`APP_DOMAIN`) |
-| `ntfy.example.ch` | ntfy für Push (`NTFY_DOMAIN`) |
+| `waechter.2-29-223-205.sslip.io` | die App (`APP_DOMAIN`) |
+| `ntfy.2-29-223-205.sslip.io` | ntfy für Push (`NTFY_DOMAIN`) |
 
-Caddy holt die Zertifikate beim ersten Start selbst bei Let's Encrypt. Dafür müssen beide Namen schon auf den Server zeigen.
+Die Ports 80 und 443 gehören dem Caddy des Servers (`/opt/specrun/caddy`, Docker-Netz `web`). Er holt die Zertifikate bei Let's Encrypt und leitet beide Namen an unseren Caddy weiter, der ohne eigene Ports im selben Netz unter `waechter-caddy` hängt. Dafür bekommt `/opt/specrun/caddy/Caddyfile` einmal von Hand diesen Block, am Ende der Datei:
+
+```
+# Vertrags-Wächter (deploy/server/ im Repo vertrags-waechter): TLS hier, alles andere in dessen eigenem Caddy.
+waechter.2-29-223-205.sslip.io, ntfy.2-29-223-205.sslip.io {
+	reverse_proxy waechter-caddy:80
+}
+```
+
+Ein Block mit genauem Namen geht dem Sammelblock `https://` der Läufe vor; die Läufe merken davon nichts. Danach Caddy neu laden:
+
+```bash
+cd /opt/specrun/caddy && docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+```
+
+Bis der Wächter zum ersten Mal läuft, antworten die beiden Namen mit 502. Heisst das Netz anders als `web`, steht sein Name als `PROXY_NETZ` in der `.env`.
 
 ### E-Mail über Brevo
+
+Für sslip.io lassen sich keine DNS-Einträge setzen, also auch kein SPF und kein DKIM. Für den Anfang verifizierst du in Brevo unter *Senders, Domains & Dedicated IPs → Senders* eine einzelne Absenderadresse, die dir gehört, und nimmst sie als `SMTP_ABSENDER`. Das geht, aber die Mails landen eher im Spam. Weiter mit Schritt 3.
+
+Mit einer eigenen Domain geht es so:
 
 1. In Brevo unter *Senders, Domains & Dedicated IPs → Domains* die Absenderdomain hinzufügen, z. B. `example.ch`.
 2. Die DNS-Einträge eintragen, die Brevo dort anzeigt, und in Brevo prüfen lassen:
@@ -68,8 +87,8 @@ cp /srv/vertrags-waechter/env.example /srv/vertrags-waechter/.env && chmod 600 /
 
 | Variable | Inhalt |
 |---|---|
-| `APP_DOMAIN`, `NTFY_DOMAIN` | die beiden Namen aus dem DNS |
-| `ACME_EMAIL` | Adresse für Let's Encrypt (Warnung bei auslaufenden Zertifikaten) |
+| `APP_DOMAIN`, `NTFY_DOMAIN` | die beiden Namen von oben |
+| `PROXY_NETZ` | Docker-Netz des Caddy auf dem Server, Standard `web` |
 | `WAECHTER_REGISTRY` | `ghcr.io/<github-name in kleinbuchstaben>` |
 | `WAECHTER_TAG`, `WAECHTER_TAG_VORHER` | setzt `deploy.sh`, nicht von Hand |
 | `PASSWORT_HASH` | Argon2id-Hash des Passworts, **in einfachen Anführungszeichen** (sonst löst compose die `$` auf) |
@@ -103,7 +122,7 @@ ssh-keygen -t ed25519 -N '' -C 'github-deploy vertrags-waechter' -f ~/.ssh/vertr
 ```
 
 ```bash
-ssh-copy-id -i ~/.ssh/vertrags-waechter-deploy.pub deploy@waechter.example.ch
+ssh-copy-id -i ~/.ssh/vertrags-waechter-deploy.pub deploy@2.29.223.205
 ```
 
 Danach kommt der Inhalt von `~/.ssh/vertrags-waechter-deploy` ins Secret `DEPLOY_SSH_KEY`. Die Datei löschst du anschliessend auf dem Mac.
@@ -137,7 +156,7 @@ docker compose exec ntfy ntfy access handy waechter-anna read-only
 
 - Das Topic (hier `waechter-anna`) trägst du in der App unter Einstellungen → Empfänger ein.
 - Der Token kommt als `NTFY_TOKEN` in die `.env`. Danach `docker compose up -d backend`.
-- In der ntfy-App auf dem Handy fügst du den Server `https://ntfy.example.ch` hinzu, meldest dich als `handy` an und abonnierst das Topic.
+- In der ntfy-App auf dem Handy fügst du den Server `https://ntfy.2-29-223-205.sslip.io` hinzu, meldest dich als `handy` an und abonnierst das Topic.
 
 **Backup-Cronjob** im Crontab von `deploy` (`crontab -e`):
 
@@ -177,31 +196,34 @@ Der nächste Push auf `main` deployt wieder automatisch. Einen kaputten Stand be
 
 **Auf dem Mac** holt `backup-abholen.sh` jede Kopie, die lokal noch fehlt. Es prüft sie und legt sie unter `~/Backups/vertrags-waechter/` ab. Dort bleiben die letzten 30. Der launchd-Job läuft beim Anmelden und danach stündlich. War der Mac ein paar Tage aus, holt der nächste Lauf alle verpassten Kopien, solange sie noch auf dem Server liegen (sieben Nächte).
 
-Einrichten (`__BENUTZER__` ist dein Name auf dem Mac, `deploy@waechter.example.ch` der Server):
+Einrichten (`__BENUTZER__` ist dein Name auf dem Mac, `waechter-server` der Eintrag in `~/.ssh/config` unten):
 
 ```bash
 ssh-keygen -t ed25519 -N '' -C 'backup vertrags-waechter' -f ~/.ssh/vertrags-waechter-backup
 ```
 
 ```bash
-ssh-copy-id -i ~/.ssh/vertrags-waechter-backup.pub deploy@waechter.example.ch
+ssh-copy-id -i ~/.ssh/vertrags-waechter-backup.pub deploy@2.29.223.205
 ```
 
-In `~/.ssh/config`:
+In `~/.ssh/config` (ein eigener Name, damit andere Logins auf denselben Server ihren Schlüssel behalten):
 
 ```
-Host waechter.example.ch
+Host waechter-server
+  HostName 2.29.223.205
+  User deploy
   IdentityFile ~/.ssh/vertrags-waechter-backup
+  IdentitiesOnly yes
 ```
 
-Ein einziges `ssh deploy@waechter.example.ch true` bestätigt den Host-Schlüssel. Danach:
+Ein einziges `ssh waechter-server true` bestätigt den Host-Schlüssel. Danach:
 
 ```bash
 mkdir -p ~/.local/bin && install -m 755 deploy/mac/backup-abholen.sh ~/.local/bin/vertrags-waechter-backup-abholen
 ```
 
 ```bash
-sed -e "s/__BENUTZER__/$USER/g" -e 's/__SERVER__/deploy@waechter.example.ch/' deploy/mac/ch.waechter.backup-abholen.plist > ~/Library/LaunchAgents/ch.waechter.backup-abholen.plist
+sed -e "s/__BENUTZER__/$USER/g" -e 's/__SERVER__/waechter-server/' deploy/mac/ch.waechter.backup-abholen.plist > ~/Library/LaunchAgents/ch.waechter.backup-abholen.plist
 ```
 
 ```bash
@@ -220,7 +242,7 @@ launchctl kickstart "gui/$(id -u)/ch.waechter.backup-abholen"
 2. Auf den Server bringen und dort einsetzen, während das Backend steht:
 
 ```bash
-scp ~/Backups/vertrags-waechter/waechter-2026-11-28T023000Z.db deploy@waechter.example.ch:/srv/vertrags-waechter/restore.db
+scp ~/Backups/vertrags-waechter/waechter-2026-11-28T023000Z.db waechter-server:/srv/vertrags-waechter/restore.db
 ```
 
 ```bash

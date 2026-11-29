@@ -1,6 +1,12 @@
-# TLS über Let's Encrypt für App und ntfy. Die Domains kommen aus .env (APP_DOMAIN, NTFY_DOMAIN, ACME_EMAIL).
+# Unser Caddy hinter dem Caddy des Servers: Der vordere hält 80/443, holt die Zertifikate und leitet beide Namen
+# im Docker-Netz PROXY_NETZ an waechter-caddy:80 weiter (siehe docs/betrieb.md). Hier kommt also nur HTTP an.
+# Die Namen kommen aus .env (APP_DOMAIN, NTFY_DOMAIN).
 {
-	email {$ACME_EMAIL}
+	admin off
+	servers {
+		# Die echte Client-Adresse steht in X-Forwarded-For des vorderen Caddy, der im privaten Docker-Netz sitzt.
+		trusted_proxies static private_ranges
+	}
 }
 
 (sicher) {
@@ -12,7 +18,7 @@
 	}
 }
 
-{$APP_DOMAIN} {
+http://{$APP_DOMAIN} {
 	import sicher
 	header {
 		X-Frame-Options "DENY"
@@ -27,7 +33,7 @@
 	}
 }
 
-{$NTFY_DOMAIN} {
+http://{$NTFY_DOMAIN} {
 	import sicher
 	# ntfy hält Verbindungen fürs Abonnieren lange offen (WebSocket, Streams); reverse_proxy kann das von sich aus.
 	reverse_proxy ntfy:80
