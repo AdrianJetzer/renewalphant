@@ -99,7 +99,7 @@ cp /srv/vertrags-waechter/env.example /srv/vertrags-waechter/.env && chmod 600 /
 Den Passwort-Hash erzeugst du z. B. so (das Passwort landet nicht in der Shell-History):
 
 ```bash
-read -rs PW && docker run --rm -i python:3.13-slim sh -c 'pip -q install argon2-cffi >/dev/null && python -c "import sys,argon2; print(argon2.PasswordHasher().hash(sys.stdin.read()))"' <<<"$PW"; unset PW
+read -rs PW && printf %s "$PW" | docker run --rm -i python:3.13-slim sh -c 'pip -q install argon2-cffi >/dev/null 2>&1 && python -c "import sys,argon2; print(argon2.PasswordHasher().hash(sys.stdin.read()))"'; unset PW
 ```
 
 ### GitHub
