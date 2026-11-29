@@ -43,6 +43,7 @@ class KuendigungTest {
             post("/vertraege/$id/kuendigung", ohneAngabe)
 
             uhr.vorstellen(100.days) // 09.01.2027: Kündigungsstichtag längst vorbei, Kündigungstermin noch nicht erreicht
+            anmelden() // die Session von vor 100 Tagen ist abgelaufen
             val gekuendigt = get("/vertraege/$id").objekt()
             assertEquals("GEKUENDIGT", gekuendigt.text("status"))
             assertEquals("2027-01-13", gekuendigt.text("laufzeitende"))

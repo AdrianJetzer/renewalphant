@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Vertrags-Wächter
-  version: 0.5.0
+  version: 0.6.0
   description: |
     API-Vertrag zwischen Backend und Frontend des Vertrags-Wächters.
     Diese Datei ist handgeschrieben und das Original (ADR-0001).
@@ -9,6 +9,8 @@ info:
     Abgeleitete Werte sind `readOnly`: Das Backend berechnet sie, der Client schickt sie nie.
 servers:
   - url: /api
+security:
+  - session: []
 paths:
   /vertraege:
     get:
@@ -26,6 +28,8 @@ paths:
             items:
               $ref: "#/components/schemas/Status"
       responses:
+        "401":
+          $ref: "#/components/responses/NichtAngemeldet"
         "200":
           description: Die passenden Verträge.
           content:
@@ -50,6 +54,8 @@ paths:
             schema:
               $ref: "#/components/schemas/Vertrag"
       responses:
+        "401":
+          $ref: "#/components/responses/NichtAngemeldet"
         "201":
           description: Der erfasste Vertrag mit seinen abgeleiteten Werten.
           headers:
@@ -76,6 +82,8 @@ paths:
       operationId: vertragLesen
       summary: Einen Vertrag lesen
       responses:
+        "401":
+          $ref: "#/components/responses/NichtAngemeldet"
         "200":
           description: Der Vertrag mit seinen abgeleiteten Werten.
           content:
@@ -95,6 +103,8 @@ paths:
             schema:
               $ref: "#/components/schemas/Vertrag"
       responses:
+        "401":
+          $ref: "#/components/responses/NichtAngemeldet"
         "200":
           description: Der bearbeitete Vertrag mit seinen abgeleiteten Werten.
           content:
@@ -128,6 +138,8 @@ paths:
             schema:
               $ref: "#/components/schemas/KuendigungErfassen"
       responses:
+        "401":
+          $ref: "#/components/responses/NichtAngemeldet"
         "200":
           description: Der gekündigte Vertrag.
           content:
@@ -147,6 +159,8 @@ paths:
       summary: Eine Kündigung zurücknehmen
       description: Nur solange der Vertrag gekündigt und noch nicht beendet ist.
       responses:
+        "401":
+          $ref: "#/components/responses/NichtAngemeldet"
         "200":
           description: Der wieder aktive Vertrag.
           content:
@@ -165,14 +179,75 @@ paths:
         Die anstehenden Fristen, die Ereignisse der nächsten 12 Monate und die Kosten.
         Beendete Verträge kommen nicht vor. Die Vorlaufzeit beträgt vorerst fest 30 Tage.
       responses:
+        "401":
+          $ref: "#/components/responses/NichtAngemeldet"
         "200":
           description: Die Übersicht für heute.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Uebersicht"
+  /session:
+    post:
+      operationId: anmelden
+      summary: Mit Passwort und Code anmelden
+      description: |
+        Setzt bei Erfolg das Session-Cookie (HttpOnly, Secure, SameSite=Strict, 30 Tage).
+        Nach mehreren Fehlversuchen greift die Sperre: Bis sie abläuft, antwortet die App mit 429 und prüft nichts.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Anmeldung"
+      responses:
+        "204":
+          description: Angemeldet.
+          headers:
+            Set-Cookie:
+              description: Das Session-Cookie.
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/UnlesbareAnfrage"
+        "401":
+          description: Passwort oder Code ist falsch.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "429":
+          description: Zu viele Fehlversuche. Retry-After nennt die Sekunden bis zum Ende der Sperre.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+    delete:
+      operationId: abmelden
+      summary: Abmelden
+      description: Beendet die Session und löscht das Cookie. Auch ohne gültige Session erfolgreich.
+      security: []
+      responses:
+        "204":
+          description: Abgemeldet.
 components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: session
   responses:
+    NichtAngemeldet:
+      description: Ohne gültige Session. Der Client leitet zur Anmeldung weiter.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Fehler"
     FalscherStatus:
       description: Im aktuellen Status des Vertrags ist das nicht möglich.
       content:
@@ -483,6 +558,18 @@ components:
           description: Wie viele Verträge den Status AKTIV haben.
           type: integer
           minimum: 0
+    Anmeldung:
+      type: object
+      additionalProperties: false
+      required: [passwort, code]
+      properties:
+        passwort:
+          type: string
+          writeOnly: true
+        code:
+          description: Der sechsstellige Code aus der Authenticator-App.
+          type: string
+          writeOnly: true
     Fehler:
       type: object
       additionalProperties: false

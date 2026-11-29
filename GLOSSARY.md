@@ -139,6 +139,28 @@ _Avoid_: Kanal (ohne Zusatz), Notification-Channel
 Wie viele Tage vor dem Kündigungsstichtag oder dem Laufzeitende eine Benachrichtigung verschickt wird. Sie gilt gleich für alle Verträge.
 _Avoid_: Vorwarnzeit, Offset
 
+### Zugang
+
+**Anmeldung**:
+Der Nutzer gibt sein Passwort und einen Code aus seiner Authenticator-App ein und bekommt eine Session (ADR-0003).
+_Avoid_: Login (im Code), Einloggen
+
+**Code**:
+Die sechsstellige Zahl aus der Authenticator-App (TOTP), die 30 Sekunden gilt und sich nur einmal verwenden lässt.
+_Avoid_: Token, OTP, PIN
+
+**TOTP-Geheimnis**:
+Der Schlüssel, aus dem die Authenticator-App und die App dieselben Codes ableiten. Er wird per CLI auf dem Server eingerichtet und liegt in der Datenbank. Ein neues TOTP-Geheimnis beendet alle Sessions.
+_Avoid_: Seed, Secret
+
+**Session**:
+Der angemeldete Zustand eines Browsers, getragen von einem Cookie. Sie gilt 30 Tage ab der Anmeldung oder bis zur Abmeldung.
+_Avoid_: Sitzung, Login
+
+**Sperre**:
+Der gemeinsame Schutz gegen das Raten von Passwort und Code: Nach mehreren Fehlversuchen nimmt die App eine Zeit lang keine Anmeldung mehr an.
+_Avoid_: Rate-Limit, Lockout
+
 ### Einstellungen
 
 **Einstellungen**:

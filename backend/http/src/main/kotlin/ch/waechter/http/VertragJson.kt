@@ -302,3 +302,7 @@ object FrankenSerializer : KSerializer<BigDecimal> {
 
     override fun deserialize(decoder: Decoder): BigDecimal = error("Nur für Antworten gedacht.")
 }
+
+/** Der Anmeldeversuch: Passwort und Code aus der Authenticator-App. */
+@Serializable
+data class AnmeldungEingabe(val passwort: String, val code: String)

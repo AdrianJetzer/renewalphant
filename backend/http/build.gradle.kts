@@ -17,6 +17,8 @@ dependencies {
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.kotlinx.datetime)
     implementation(libs.logback.classic)
+    implementation(libs.password4j)
+    implementation(libs.qrcodegen)
 
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.oai.validator)

@@ -73,3 +73,14 @@ export async function kuendigungZuruecknehmen(id: string) {
   if (data) return data;
   throw new Error(error?.meldung ?? `Zurücknehmen fehlgeschlagen (${response.status}).`);
 }
+
+/** Meldet mit Passwort und Code an. Bei Erfolg setzt das Backend das Session-Cookie. */
+export async function anmelden(passwort: string, code: string) {
+  const { error, response } = await api.POST('/session', { body: { passwort, code } });
+  if (response.ok) return;
+  throw new Error(error && 'meldung' in error ? error.meldung : `Anmelden fehlgeschlagen (${response.status}).`);
+}
+
+export async function abmelden() {
+  await api.DELETE('/session');
+}

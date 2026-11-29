@@ -10,6 +10,12 @@ import ch.waechter.fachschicht.kuendigungsterminVorschlag
 import ch.waechter.fachschicht.uebersicht
 import ch.waechter.fachschicht.vertragsbeginnVerstoss
 import ch.waechter.persistenz.Datenbank
+import ch.waechter.persistenz.VertragRepository
+import io.ktor.server.application.createRouteScopedPlugin
+import io.ktor.server.routing.RouteSelector
+import io.ktor.server.routing.RouteSelectorEvaluation
+import io.ktor.server.routing.RoutingResolveContext
+import io.ktor.server.routing.Route
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
@@ -39,6 +45,8 @@ class Abhaengigkeiten(
     val uhr: Clock,
     val datenbankpfad: Path,
     val benachrichtigungskanaele: Benachrichtigungskanaele,
+    /** Argon2id-Hash des Passworts im PHC-Format, aus der Umgebungsvariable PASSWORT_HASH (ADR-0003). */
+    val passwortHash: String,
 )
 
 private val eingabeJson = Json { ignoreUnknownKeys = true }
@@ -47,89 +55,166 @@ private val eingabeJson = Json { ignoreUnknownKeys = true }
 private val ZEITZONE = TimeZone.of("Europe/Zurich")
 
 fun Application.vertragsWaechter(abhaengigkeiten: Abhaengigkeiten) {
-    val vertraege = Datenbank(abhaengigkeiten.datenbankpfad).vertraege
+    val datenbank = Datenbank(abhaengigkeiten.datenbankpfad)
+    val vertraege = datenbank.vertraege
+    val zugang = Zugang(abhaengigkeiten.uhr, abhaengigkeiten.passwortHash, datenbank.zugang)
     fun heute(): LocalDate = abhaengigkeiten.uhr.now().toLocalDateTime(ZEITZONE).date
-    fun antwort(v: Vertrag) = VertragAntwort.von(v, heute())
 
     install(ContentNegotiation) { json() }
 
     routing {
-        get("/api/uebersicht") {
-            call.respond(UebersichtAntwort.von(uebersicht(vertraege.alle(), heute())))
-        }
-        route("/api/vertraege") {
-            get {
-                val filter = call.request.queryParameters.getAll("status")
-                    ?.map { name -> Status.entries.firstOrNull { it.name == name } ?: return@get call.unbekannterStatus(name) }
-                    ?.toSet()
-                    ?: setOf(Status.AKTIV, Status.GEKUENDIGT)
-                val heute = heute()
-                call.respond(vertraege.alle().map { VertragAntwort.von(it, heute) }.filter { it.status in filter })
-            }
+        route("/api/session") {
             post {
-                val eingabe = call.eingabeLesen<VertragEingabe>() ?: return@post
-                when (val ergebnis = eingabe.pruefen(id = UUID.randomUUID().toString())) {
-                    is Pruefergebnis.Ungueltig -> call.ungueltig(ergebnis.fehler)
-                    is Pruefergebnis.Gueltig -> {
-                        vertraege.erfassen(ergebnis.vertrag)
-                        call.response.header(HttpHeaders.Location, "/api/vertraege/${ergebnis.vertrag.id}")
-                        call.respond(HttpStatusCode.Created, antwort(ergebnis.vertrag))
+                val eingabe = call.eingabeLesen<AnmeldungEingabe>() ?: return@post
+                when (val ergebnis = zugang.anmelden(eingabe.passwort, eingabe.code)) {
+                    is Zugang.Ergebnis.Angemeldet -> {
+                        call.sessionCookieSetzen(ergebnis.session, SESSION_DAUER.inWholeSeconds)
+                        call.respond(HttpStatusCode.NoContent)
+                    }
+                    Zugang.Ergebnis.PasswortOderCodeFalsch -> call.respond(HttpStatusCode.Unauthorized, Fehler("Passwort oder Code ist falsch."))
+                    is Zugang.Ergebnis.Gesperrt -> {
+                        val sekunden = ergebnis.nochFuer.inWholeSeconds.coerceAtLeast(1)
+                        call.response.header(HttpHeaders.RetryAfter, sekunden.toString())
+                        call.respond(HttpStatusCode.TooManyRequests, Fehler("Zu viele Fehlversuche. Bitte in ${wartezeit(sekunden)} erneut versuchen."))
                     }
                 }
             }
-            get("/{id}") {
-                val vertrag = vertraege.finden(call.parameters["id"]!!) ?: return@get call.vertragNichtGefunden()
-                call.respond(antwort(vertrag))
+            delete {
+                call.request.cookies[SESSION_COOKIE]?.let(zugang::abmelden)
+                call.sessionCookieSetzen("", maxAge = 0)
+                call.respond(HttpStatusCode.NoContent)
             }
-            put("/{id}") {
-                val bisher = vertraege.finden(call.parameters["id"]!!) ?: return@put call.vertragNichtGefunden()
-                val eingabe = call.eingabeLesen<VertragEingabe>() ?: return@put
-                when (val ergebnis = eingabe.pruefen(bisher.id)) {
-                    is Pruefergebnis.Ungueltig -> call.ungueltig(ergebnis.fehler)
-                    is Pruefergebnis.Gueltig -> {
-                        // Die Kündigung gehört nicht zu den bearbeitbaren Angaben und bleibt erhalten.
-                        val vertrag = ergebnis.vertrag.copy(kuendigung = bisher.kuendigung)
-                        vertragsbeginnVerstoss(vertrag.vertragsbeginn, vertrag.kuendigung)?.let {
-                            return@put call.ungueltig(mapOf("vertragsbeginn" to it))
-                        }
-                        vertraege.ersetzen(vertrag)
-                        call.respond(antwort(vertrag))
-                    }
+        }
+        route("/api") {
+            nurMitSession(zugang) {
+                get("/uebersicht") {
+                    call.respond(UebersichtAntwort.von(uebersicht(vertraege.alle(), heute())))
                 }
-            }
-            route("/{id}/kuendigung") {
-                post {
-                    val vertrag = vertraege.finden(call.parameters["id"]!!) ?: return@post call.vertragNichtGefunden()
-                    val heute = heute()
-                    if (vertrag.auswerten(heute).status == Status.BEENDET) {
-                        return@post call.falscherStatus("Ein beendeter Vertrag lässt sich nicht mehr kündigen.")
-                    }
-                    val eingabe = call.eingabeLesen<KuendigungEingabe>(leerErlaubt = true) ?: return@post
-                    val termin = when (val text = eingabe.kuendigungstermin) {
-                        null -> vertrag.kuendigungsterminVorschlag(heute)
-                            ?: return@post call.ungueltig(mapOf("kuendigungstermin" to "Bitte einen Kündigungstermin angeben."))
-                        else -> runCatching { LocalDate.parse(text) }.getOrNull()
-                            ?: return@post call.ungueltig(mapOf("kuendigungstermin" to "Der Kündigungstermin ist kein gültiges Datum."))
-                    }
-                    kuendigungsterminVerstoss(termin, vertrag.vertragsbeginn)?.let {
-                        return@post call.ungueltig(mapOf("kuendigungstermin" to it))
-                    }
-                    val gekuendigt = vertrag.copy(kuendigung = Kuendigung(termin))
-                    vertraege.ersetzen(gekuendigt)
-                    call.respond(antwort(gekuendigt))
-                }
-                delete {
-                    val vertrag = vertraege.finden(call.parameters["id"]!!) ?: return@delete call.vertragNichtGefunden()
-                    if (vertrag.auswerten(heute()).status != Status.GEKUENDIGT) {
-                        return@delete call.falscherStatus("Nur die Kündigung eines gekündigten, noch nicht beendeten Vertrags lässt sich zurücknehmen.")
-                    }
-                    val aktiv = vertrag.copy(kuendigung = null)
-                    vertraege.ersetzen(aktiv)
-                    call.respond(antwort(aktiv))
-                }
+                vertragsRouten(vertraege, ::heute)
             }
         }
     }
+}
+
+private fun Route.vertragsRouten(vertraege: VertragRepository, heute: () -> LocalDate) {
+    fun antwort(v: Vertrag) = VertragAntwort.von(v, heute())
+    route("/vertraege") {
+        get {
+            val filter = call.request.queryParameters.getAll("status")
+                ?.map { name -> Status.entries.firstOrNull { it.name == name } ?: return@get call.unbekannterStatus(name) }
+                ?.toSet()
+                ?: setOf(Status.AKTIV, Status.GEKUENDIGT)
+            val heute = heute()
+            call.respond(vertraege.alle().map { VertragAntwort.von(it, heute) }.filter { it.status in filter })
+        }
+        post {
+            val eingabe = call.eingabeLesen<VertragEingabe>() ?: return@post
+            when (val ergebnis = eingabe.pruefen(id = UUID.randomUUID().toString())) {
+                is Pruefergebnis.Ungueltig -> call.ungueltig(ergebnis.fehler)
+                is Pruefergebnis.Gueltig -> {
+                    vertraege.erfassen(ergebnis.vertrag)
+                    call.response.header(HttpHeaders.Location, "/api/vertraege/${ergebnis.vertrag.id}")
+                    call.respond(HttpStatusCode.Created, antwort(ergebnis.vertrag))
+                }
+            }
+        }
+        get("/{id}") {
+            val vertrag = vertraege.finden(call.parameters["id"]!!) ?: return@get call.vertragNichtGefunden()
+            call.respond(antwort(vertrag))
+        }
+        put("/{id}") {
+            val bisher = vertraege.finden(call.parameters["id"]!!) ?: return@put call.vertragNichtGefunden()
+            val eingabe = call.eingabeLesen<VertragEingabe>() ?: return@put
+            when (val ergebnis = eingabe.pruefen(bisher.id)) {
+                is Pruefergebnis.Ungueltig -> call.ungueltig(ergebnis.fehler)
+                is Pruefergebnis.Gueltig -> {
+                    // Die Kündigung gehört nicht zu den bearbeitbaren Angaben und bleibt erhalten.
+                    val vertrag = ergebnis.vertrag.copy(kuendigung = bisher.kuendigung)
+                    vertragsbeginnVerstoss(vertrag.vertragsbeginn, vertrag.kuendigung)?.let {
+                        return@put call.ungueltig(mapOf("vertragsbeginn" to it))
+                    }
+                    vertraege.ersetzen(vertrag)
+                    call.respond(antwort(vertrag))
+                }
+            }
+        }
+        route("/{id}/kuendigung") {
+            post {
+                val vertrag = vertraege.finden(call.parameters["id"]!!) ?: return@post call.vertragNichtGefunden()
+                val heute = heute()
+                if (vertrag.auswerten(heute).status == Status.BEENDET) {
+                    return@post call.falscherStatus("Ein beendeter Vertrag lässt sich nicht mehr kündigen.")
+                }
+                val eingabe = call.eingabeLesen<KuendigungEingabe>(leerErlaubt = true) ?: return@post
+                val termin = when (val text = eingabe.kuendigungstermin) {
+                    null -> vertrag.kuendigungsterminVorschlag(heute)
+                        ?: return@post call.ungueltig(mapOf("kuendigungstermin" to "Bitte einen Kündigungstermin angeben."))
+                    else -> runCatching { LocalDate.parse(text) }.getOrNull()
+                        ?: return@post call.ungueltig(mapOf("kuendigungstermin" to "Der Kündigungstermin ist kein gültiges Datum."))
+                }
+                kuendigungsterminVerstoss(termin, vertrag.vertragsbeginn)?.let {
+                    return@post call.ungueltig(mapOf("kuendigungstermin" to it))
+                }
+                val gekuendigt = vertrag.copy(kuendigung = Kuendigung(termin))
+                vertraege.ersetzen(gekuendigt)
+                call.respond(antwort(gekuendigt))
+            }
+            delete {
+                val vertrag = vertraege.finden(call.parameters["id"]!!) ?: return@delete call.vertragNichtGefunden()
+                if (vertrag.auswerten(heute()).status != Status.GEKUENDIGT) {
+                    return@delete call.falscherStatus("Nur die Kündigung eines gekündigten, noch nicht beendeten Vertrags lässt sich zurücknehmen.")
+                }
+                val aktiv = vertrag.copy(kuendigung = null)
+                vertraege.ersetzen(aktiv)
+                call.respond(antwort(aktiv))
+            }
+        }
+    }
+}
+
+private const val SESSION_COOKIE = "session"
+
+/**
+ * Alle Routen in [routen] antworten ohne gültige Session mit 401. Wie Ktors `authenticate` hängt der Schutz an einem
+ * eigenen Knoten im Routing-Baum statt an einem Vergleich des Pfads, damit Umwege wie `//api/vertraege` nicht vorbeiführen.
+ */
+private fun Route.nurMitSession(zugang: Zugang, routen: Route.() -> Unit) {
+    createChild(NurMitSessionSelektor).apply {
+        install(SessionPflicht) { this.zugang = zugang }
+        routen()
+    }
+}
+
+private object NurMitSessionSelektor : RouteSelector() {
+    override suspend fun evaluate(context: RoutingResolveContext, segmentIndex: Int) = RouteSelectorEvaluation.Transparent
+    override fun toString() = "(nur mit Session)"
+}
+
+private class SessionPflichtKonfiguration {
+    lateinit var zugang: Zugang
+}
+
+private val SessionPflicht = createRouteScopedPlugin("SessionPflicht", ::SessionPflichtKonfiguration) {
+    val zugang = pluginConfig.zugang
+    onCall { call ->
+        val session = call.request.cookies[SESSION_COOKIE]
+        if (session == null || !zugang.istGueltig(session)) {
+            call.respond(HttpStatusCode.Unauthorized, Fehler("Bitte zuerst anmelden."))
+        }
+    }
+}
+
+/**
+ * Setzt das Session-Cookie von Hand: Ktor lehnt Secure-Cookies ab, wenn die Verbindung zur App kein HTTPS ist,
+ * hinter Caddy (TLS endet dort) ist sie das aber nie.
+ */
+private fun ApplicationCall.sessionCookieSetzen(wert: String, maxAge: Long) {
+    response.headers.append(HttpHeaders.SetCookie, "$SESSION_COOKIE=$wert; Max-Age=$maxAge; Path=/; HttpOnly; Secure; SameSite=Strict")
+}
+
+private fun wartezeit(sekunden: Long): String {
+    val minuten = (sekunden + 59) / 60
+    return if (minuten == 1L) "1 Minute" else "$minuten Minuten"
 }
 
 /** Liest die Eingabe aus der Anfrage. Ist sie kein lesbares JSON-Objekt, antwortet es mit 400 und liefert null. */

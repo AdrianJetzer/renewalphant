@@ -14,7 +14,10 @@ import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.parseServerSetCookieHeader
+import io.ktor.client.request.header
 import io.ktor.http.contentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
@@ -48,7 +51,7 @@ class AufzeichnenderBenachrichtigungskanal : Benachrichtigungskanal {
     }
 }
 
-class Antwort(val status: HttpStatusCode, val text: String, val location: String?) {
+class Antwort(val status: HttpStatusCode, val text: String, val location: String?, val kopfzeilen: io.ktor.http.Headers) {
     fun json(): JsonElement = Json.parseToJsonElement(text)
     fun objekt(): JsonObject = json().jsonObject
 }
@@ -58,17 +61,39 @@ class WaechterTest(
     val email: AufzeichnenderBenachrichtigungskanal,
     val push: AufzeichnenderBenachrichtigungskanal,
     private val client: HttpClient,
+    private val datenbankpfad: java.nio.file.Path,
+    var totpGeheimnis: String,
 ) {
+    /** Der Wert des Session-Cookies, wie ihn ein Browser speichern und mitschicken würde. */
+    var session: String? = null
+
+    /** Der Code, den die Authenticator-App gerade anzeigen würde. */
+    fun aktuellerCode(): String = Totp.code(totpGeheimnis, uhr.now())
+
+    suspend fun anmelden(passwort: String = TEST_PASSWORT, code: String = aktuellerCode()): Antwort =
+        post("/session", buildJsonObject { put("passwort", passwort); put("code", code) })
+
+    /** Wie das CLI-Subkommando setup-totp: ein neues TOTP-Geheimnis, das alte gilt nicht mehr. */
+    fun totpNeuEinrichten() {
+        totpGeheimnis = totpEinrichten(datenbankpfad)
+    }
+
     suspend fun get(pfad: String): Antwort = senden(HttpMethod.Get, pfad)
     suspend fun post(pfad: String, inhalt: JsonElement): Antwort = senden(HttpMethod.Post, pfad, inhalt.toString())
     suspend fun put(pfad: String, inhalt: JsonElement): Antwort = senden(HttpMethod.Put, pfad, inhalt.toString())
     suspend fun post(pfad: String, rohtext: String): Antwort = senden(HttpMethod.Post, pfad, rohtext)
     suspend fun delete(pfad: String): Antwort = senden(HttpMethod.Delete, pfad)
 
+    /** Ruft eine rohe URL auf, ohne /api davor und ohne Prüfung gegen die Spec: für Pfade, die es dort nicht gibt. */
+    suspend fun rohAbrufen(pfad: String): HttpStatusCode = client.request("http://localhost$pfad") {
+        session?.let { header(HttpHeaders.Cookie, "session=$it") }
+    }.status
+
     private suspend fun senden(methode: HttpMethod, pfad: String, inhalt: String? = null): Antwort {
         val url = "/api$pfad"
         val antwort = client.request(url) {
             method = methode
+            session?.let { header(HttpHeaders.Cookie, "session=$it") }
             if (inhalt != null) {
                 contentType(ContentType.Application.Json)
                 setBody(inhalt)
@@ -76,7 +101,10 @@ class WaechterTest(
         }
         val text = antwort.bodyAsText()
         gegenSpecPruefen(methode, url, antwort.status, antwort.headers["Content-Type"], text)
-        return Antwort(antwort.status, text, antwort.headers["Location"])
+        antwort.headers.getAll(HttpHeaders.SetCookie).orEmpty().map(::parseServerSetCookieHeader).filter { it.name == "session" }.forEach {
+            session = it.value.takeIf { wert -> wert.isNotEmpty() && it.maxAge != 0 }
+        }
+        return Antwort(antwort.status, text, antwort.headers["Location"], antwort.headers)
     }
 }
 
@@ -105,10 +133,21 @@ private fun gegenSpecPruefen(methode: HttpMethod, url: String, status: HttpStatu
     }
 }
 
-/** Startet die App im selben Prozess, mit frischer SQLite-Datei und steuerbarer Uhr. */
+const val TEST_PASSWORT = "korrekt Pferd Batterie Heftklammer"
+
+/** Argon2id-Hash von [TEST_PASSWORT], mit kleinen Kosten, damit die Tests schnell bleiben. */
+private val testPasswortHash: String by lazy {
+    com.password4j.Password.hash(TEST_PASSWORT).with(com.password4j.Argon2Function.getInstance(1024, 1, 1, 32, com.password4j.types.Argon2.ID)).result
+}
+
+/**
+ * Startet die App im selben Prozess, mit frischer SQLite-Datei, steuerbarer Uhr und eingerichtetem TOTP-Geheimnis.
+ * Mit [angemeldet] meldet sich der Test zuerst an; die Tests der Anmeldung selbst schalten das ab.
+ */
 @OptIn(kotlin.io.path.ExperimentalPathApi::class)
 fun waechterTest(
     jetzt: Instant = Instant.parse("2026-11-29T08:00:00Z"),
+    angemeldet: Boolean = true,
     block: suspend WaechterTest.() -> Unit,
 ) {
     val verzeichnis = Files.createTempDirectory("waechter-test")
@@ -116,17 +155,25 @@ fun waechterTest(
         val uhr = StellbareUhr(jetzt)
         val email = AufzeichnenderBenachrichtigungskanal()
         val push = AufzeichnenderBenachrichtigungskanal()
+        val datenbankpfad = verzeichnis.resolve("waechter.db")
+        val totpGeheimnis = totpEinrichten(datenbankpfad)
         testApplication {
             application {
                 vertragsWaechter(
                     Abhaengigkeiten(
                         uhr = uhr,
-                        datenbankpfad = verzeichnis.resolve("waechter.db"),
+                        datenbankpfad = datenbankpfad,
                         benachrichtigungskanaele = Benachrichtigungskanaele(email = email, push = push),
+                        passwortHash = testPasswortHash,
                     ),
                 )
             }
-            WaechterTest(uhr, email, push, client).block()
+            val test = WaechterTest(uhr, email, push, client, datenbankpfad, totpGeheimnis)
+            if (angemeldet) {
+                val antwort = test.anmelden()
+                check(antwort.status == HttpStatusCode.NoContent) { "Anmeldung im Testaufbau fehlgeschlagen: ${antwort.status} ${antwort.text}" }
+            }
+            test.block()
         }
     } finally {
         verzeichnis.deleteRecursively()
