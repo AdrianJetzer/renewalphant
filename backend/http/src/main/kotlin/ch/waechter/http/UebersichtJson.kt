@@ -56,9 +56,10 @@ data class EreignisAntwort(
     val datum: LocalDate,
     val tage: Int,
     val dringend: Boolean,
+    @Serializable(with = FrankenSerializer::class) val betrag: BigDecimal?,
 ) {
     companion object {
-        fun von(e: Ereignis) = EreignisAntwort(e.vertrag.id, e.vertrag.name, e.art, e.datum, e.tage, e.dringend)
+        fun von(e: Ereignis) = EreignisAntwort(e.vertrag.id, e.vertrag.name, e.art, e.datum, e.tage, e.dringend, e.betrag)
     }
 }
 

@@ -205,11 +205,12 @@ fun subscription(
     betrag: Number = 18.90,
     zahlungsintervall: String = "MONATLICH",
     notiz: String? = null,
+    vertragsbeginn: String = "2021-03-12",
 ): JsonObject = buildJsonObject {
     put("name", name)
     put("anbieter", anbieter)
     if (notiz != null) put("notiz", notiz)
-    put("vertragsbeginn", "2021-03-12")
+    put("vertragsbeginn", vertragsbeginn)
     put("betrag", betrag)
     put("zahlungsintervall", zahlungsintervall)
     putJsonObject("laufzeitmodell") { put("art", "JEDERZEIT_KUENDBAR") }

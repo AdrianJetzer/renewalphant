@@ -21,6 +21,8 @@ data class Auswertung(
      * Sind Kündigungsstichtage schon verpasst, ist das das Ende einer früheren Periode, nicht [laufzeitende].
      */
     val naechstesLaufzeitende: LocalDate?,
+    /** Die nächste Zahlung einer Subscription ab heute (heute eingeschlossen). Laufzeitverträge haben keine. */
+    val naechsteZahlung: LocalDate?,
     /**
      * Wie viel Zeit bis zum Kündigungsstichtag vergangen ist, gezählt ab dem vorherigen Kündigungsstichtag
      * (in der ersten Periode ab dem Vertragsbeginn). Bei befristeten Verträgen vom Vertragsbeginn bis zum Laufzeitende. 0 bis 1.
@@ -45,6 +47,7 @@ fun Vertrag.auswerten(heute: LocalDate): Auswertung {
         kuendigungsstichtag = periode?.kuendigungsstichtag,
         laufzeitendeNachVerlaengerung = periode?.laufzeitendeNachVerlaengerung,
         naechstesLaufzeitende = periode?.naechstesLaufzeitende,
+        naechsteZahlung = if (laufzeitmodell.gruppe == Gruppe.SUBSCRIPTION) naechsteZahlung(heute) else null,
         // Gekündigt gibt es keinen Kündigungsstichtag mehr; befristet läuft der Fortschritt bis zum Laufzeitende weiter.
         fortschritt = periode?.takeIf { kuendigung == null || laufzeitmodell is Laufzeitmodell.Befristet }
             ?.let { fortschritt(von = it.fortschrittAb, bis = it.kuendigungsstichtag ?: it.laufzeitende, heute = heute) },
@@ -103,6 +106,15 @@ private fun Vertrag.aktuellePeriode(heute: LocalDate): Periode? = when (val mode
             Periode(fortschrittAb, ende, ende.minus(modell.kuendigungsfrist), laufzeitende(verlaengerungen + 1), naechstesLaufzeitende)
         }
     }
+}
+
+/**
+ * Die Zahlungen sind am Vertragsbeginn und danach jedes Zahlungsintervall wieder fällig, jede ab dem Vertragsbeginn gerechnet,
+ * damit Monatsenden nicht abdriften. Null bei einmaliger Zahlung, die es nur bei befristeten Verträgen gibt.
+ */
+private fun Vertrag.naechsteZahlung(heute: LocalDate): LocalDate? {
+    val monate = 12 / (zahlungsintervall.zahlungenProJahr ?: return null)
+    return generateSequence(0) { n -> n + 1 }.map { n -> vertragsbeginn.plusMonate(n * monate) }.first { zahlung -> zahlung >= heute }
 }
 
 /** Monate addieren. Gibt es den Tag im Zielmonat nicht, gilt der Monatsletzte (31.01. + 1 Monat = 28.02.). */

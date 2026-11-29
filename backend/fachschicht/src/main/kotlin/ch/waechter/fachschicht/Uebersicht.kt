@@ -21,6 +21,8 @@ data class Ereignis(
     val dringend: Boolean,
     /** Was passiert, wenn der Kündigungsstichtag verstreicht. Nur bei Kündigungsstichtagen. */
     val verlaengerung: Verlaengerung?,
+    /** Der Betrag, der an diesem Tag fällig wird. Nur bei der nächsten Zahlung. */
+    val betrag: BigDecimal? = null,
 ) {
     enum class Art(val istFrist: Boolean) {
         KUENDIGUNGSSTICHTAG(true),
@@ -30,6 +32,9 @@ data class Ereignis(
 
         /** Laufzeitende eines Vertrags mit automatischer Verlängerung: Ohne Kündigung verlängert er sich an diesem Tag. */
         LAUFZEITENDE_MIT_VERLAENGERUNG(false),
+
+        /** Der nächste Tag, an dem der Betrag einer Subscription fällig wird. */
+        NAECHSTE_ZAHLUNG(false),
         KUENDIGUNGSTERMIN(false),
     }
 }
@@ -62,12 +67,12 @@ fun uebersicht(vertraege: List<Vertrag>, heute: LocalDate, vorlaufzeiten: Vorlau
 
 /**
  * Die nächsten Ereignisse eines nicht beendeten Vertrags: gekündigt nur der Kündigungstermin, bei automatischer Verlängerung
- * der Kündigungsstichtag und das Laufzeitende, bei befristeten Verträgen das Laufzeitende.
+ * der Kündigungsstichtag und das Laufzeitende, bei befristeten Verträgen das Laufzeitende, bei Subscriptions die nächste Zahlung.
  */
 private fun Vertrag.ereignisse(a: Auswertung, heute: LocalDate, vorlaufzeiten: Vorlaufzeiten): List<Ereignis> {
-    fun ereignis(art: Ereignis.Art, datum: LocalDate, verlaengerung: Verlaengerung? = null): Ereignis {
+    fun ereignis(art: Ereignis.Art, datum: LocalDate, verlaengerung: Verlaengerung? = null, betrag: BigDecimal? = null): Ereignis {
         val tage = heute.daysUntil(datum)
-        return Ereignis(this, art, datum, tage, dringend = vorlaufzeiten.dringendBis(art)?.let { tage <= it } == true, verlaengerung)
+        return Ereignis(this, art, datum, tage, dringend = vorlaufzeiten.dringendBis(art)?.let { tage <= it } == true, verlaengerung, betrag)
     }
     val modell = laufzeitmodell
     return when {
@@ -77,6 +82,7 @@ private fun Vertrag.ereignisse(a: Auswertung, heute: LocalDate, vorlaufzeiten: V
             a.naechstesLaufzeitende?.let { ereignis(Ereignis.Art.LAUFZEITENDE_MIT_VERLAENGERUNG, it) },
         )
         modell is Laufzeitmodell.Befristet && a.laufzeitende != null -> listOf(ereignis(Ereignis.Art.LAUFZEITENDE, a.laufzeitende))
+        a.naechsteZahlung != null -> listOf(ereignis(Ereignis.Art.NAECHSTE_ZAHLUNG, a.naechsteZahlung, betrag = betrag))
         else -> emptyList()
     }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import type { Ereignis } from '@/api/client';
-import { datumKurz, EREIGNIS, initialen, monatKurz } from '@/lib/format';
+import { chf, datum, datumKurz, EREIGNIS, initialen, monatKurz } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { vertragsfarbe } from '@/lib/vertragsfarbe';
 
@@ -87,7 +87,8 @@ export function Zeitstrahl({ ereignisse, heute }: { ereignisse: Ereignis[]; heut
               {!oben && <Verbinder />}
               {!oben && <Kachel ereignis={e} />}
               <div className="whitespace-nowrap text-center text-[11px] leading-tight">
-                <div className="font-semibold">{datumKurz(e.datum)}</div>
+                {/* Bei einer Zahlung steht der Betrag statt des Datums; das Datum zeigt die Lage auf der Linie. */}
+                <div className="font-semibold">{istZahlung(e) && e.betrag !== null ? chf(e.betrag) : datumKurz(e.datum)}</div>
                 <div className="text-muted-foreground">{EREIGNIS[e.art]}</div>
               </div>
               {oben && <Kachel ereignis={e} />}
@@ -100,21 +101,28 @@ export function Zeitstrahl({ ereignisse, heute }: { ereignisse: Ereignis[]; heut
   );
 }
 
+/** Fristen und Termine als weisse Kachel; die nächste Zahlung kleiner und mit gestricheltem Rand, damit sie zurücktritt. */
 function Kachel({ ereignis }: { ereignis: Ereignis }) {
+  const beschriftung = istZahlung(ereignis) ? `${ereignis.name}, Zahlung am ${datum(ereignis.datum)}` : ereignis.name;
+  const form = istZahlung(ereignis)
+    ? 'size-8 rounded-xl border border-dashed border-stone-400 text-[10px]'
+    : cn(
+        'size-10 rounded-2xl text-xs shadow-[0_6px_16px_-8px_rgba(0,0,0,0.3)]',
+        ereignis.dringend ? 'ring-2 ring-violet-500 ring-offset-2 ring-offset-background' : 'ring-1 ring-black/5',
+      );
   return (
     <span
-      title={ereignis.name}
-      className={cn(
-        'grid size-10 place-items-center rounded-2xl bg-white text-xs font-bold shadow-[0_6px_16px_-8px_rgba(0,0,0,0.3)]',
-        ereignis.dringend ? 'ring-2 ring-violet-500 ring-offset-2 ring-offset-background' : 'ring-1 ring-black/5',
-      )}
+      title={beschriftung}
+      className={cn('grid place-items-center bg-white font-bold', form)}
       style={{ color: vertragsfarbe(ereignis.vertragId) }}
     >
-      <span className="sr-only">{ereignis.name}</span>
+      <span className="sr-only">{beschriftung}</span>
       <span aria-hidden>{initialen(ereignis.name)}</span>
     </span>
   );
 }
+
+const istZahlung = (e: Ereignis) => e.art === 'NAECHSTE_ZAHLUNG';
 
 /** Die Breite der 12 Monate: so viel Platz, wie der Rahmen hat, mindestens [MINDESTBREITE]. */
 function useAchsenbreite() {

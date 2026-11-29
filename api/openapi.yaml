@@ -608,7 +608,8 @@ components:
           description: >-
             Die Ereignisse der nächsten 12 Monate, das nächste zuerst. Pro Vertrag je nach Laufzeitmodell und Status:
             bei automatischer Verlängerung der nächste Kündigungsstichtag und das nächste Laufzeitende (LAUFZEITENDE_MIT_VERLAENGERUNG),
-            bei befristeten Verträgen das Laufzeitende, bei gekündigten Verträgen nur der Kündigungstermin.
+            bei befristeten Verträgen das Laufzeitende, bei Subscriptions die nächste Zahlung (NAECHSTE_ZAHLUNG),
+            bei gekündigten Verträgen nur der Kündigungstermin.
           type: array
           items:
             $ref: "#/components/schemas/Ereignis"
@@ -658,7 +659,7 @@ components:
     Ereignis:
       type: object
       additionalProperties: false
-      required: [vertragId, name, art, datum, tage, dringend]
+      required: [vertragId, name, art, datum, tage, dringend, betrag]
       properties:
         vertragId:
           type: string
@@ -667,9 +668,10 @@ components:
         art:
           description: >-
             KUENDIGUNGSSTICHTAG und LAUFZEITENDE (befristet) sind Fristen. LAUFZEITENDE_MIT_VERLAENGERUNG ist das Laufzeitende eines Vertrags
-            mit automatischer Verlängerung, an dem er sich ohne Kündigung verlängert; keine Frist.
+            mit automatischer Verlängerung, an dem er sich ohne Kündigung verlängert; keine Frist. NAECHSTE_ZAHLUNG ist der
+            nächste Tag, an dem der Betrag einer Subscription fällig wird; keine Frist.
           type: string
-          enum: [KUENDIGUNGSSTICHTAG, LAUFZEITENDE, LAUFZEITENDE_MIT_VERLAENGERUNG, KUENDIGUNGSTERMIN]
+          enum: [KUENDIGUNGSSTICHTAG, LAUFZEITENDE, LAUFZEITENDE_MIT_VERLAENGERUNG, NAECHSTE_ZAHLUNG, KUENDIGUNGSTERMIN]
         datum:
           type: string
           format: date
@@ -679,6 +681,12 @@ components:
         dringend:
           description: Eine Frist innerhalb der Vorlaufzeit. Ein Ereignis, das keine Frist ist, ist nie dringend.
           type: boolean
+        betrag:
+          description: Bei NAECHSTE_ZAHLUNG der Betrag, der dann fällig wird, in CHF; sonst null.
+          oneOf:
+            - type: "null"
+            - type: number
+              minimum: 0
     Kosten:
       description: Die Kosten aller nicht beendeten Verträge, in CHF.
       type: object

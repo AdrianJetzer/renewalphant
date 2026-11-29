@@ -39,6 +39,7 @@ export const EREIGNIS: Record<Ereignis['art'], string> = {
   KUENDIGUNGSSTICHTAG: 'kündbar bis',
   LAUFZEITENDE: 'läuft aus',
   LAUFZEITENDE_MIT_VERLAENGERUNG: 'verlängert sich',
+  NAECHSTE_ZAHLUNG: 'Zahlung',
   KUENDIGUNGSTERMIN: 'endet',
 };
 

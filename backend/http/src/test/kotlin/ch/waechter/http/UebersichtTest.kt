@@ -3,9 +3,11 @@ package ch.waechter.http
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
@@ -45,9 +47,11 @@ class UebersichtTest {
             assertEquals("1068.00", verlaengerung.text("kosten"))
             assertEquals(JsonNull, uebersicht.getValue("fristen").jsonArray[1].jsonObject["verlaengerung"])
 
-            // Auf dem Zeitstrahl kommt bei automatischer Verlängerung das Laufzeitende dazu; es ist keine Frist.
+            // Auf dem Zeitstrahl kommen das Laufzeitende bei automatischer Verlängerung und die nächste Zahlung der Subscription
+            // (Vertragsbeginn 12.03.2021, monatlich) dazu; beides sind keine Fristen.
             assertEquals(
                 listOf(
+                    "Netflix · NAECHSTE_ZAHLUNG · 2026-10-12 · 15 · ruhig",
                     "Fitnesspark · KUENDIGUNGSSTICHTAG · 2026-10-13 · 16 · dringend",
                     "Boulderhalle Jahreskarte · LAUFZEITENDE · 2026-12-21 · 85 · ruhig",
                     "Fitnesspark · LAUFZEITENDE_MIT_VERLAENGERUNG · 2027-01-13 · 108 · ruhig",
@@ -155,6 +159,63 @@ class UebersichtTest {
                 ),
                 get("/uebersicht").objekt().liste("ereignisse"),
             )
+        }
+
+    @Test
+    fun `eine Subscription zeigt ihre nächste Zahlung mit Betrag, aber keine Frist`() =
+        waechterTest(jetzt = Instant.parse("2026-11-29T08:00:00Z")) {
+            post("/vertraege", subscription(vertragsbeginn = "2026-11-14", betrag = 15.90))
+
+            val uebersicht = get("/uebersicht").objekt()
+
+            assertEquals(listOf("Netflix · NAECHSTE_ZAHLUNG · 2026-12-14 · 15 · ruhig"), uebersicht.liste("ereignisse"))
+            assertEquals("15.90", uebersicht.getValue("ereignisse").jsonArray[0].jsonObject.text("betrag"))
+            assertEquals(emptyList(), uebersicht.liste("fristen"))
+        }
+
+    @Test
+    fun `die nächste Zahlung fällt auf den Monatsletzten, wenn es den Tag nicht gibt, und driftet nicht ab`() {
+        // Vertragsbeginn 31.01.2026, monatlich: 28.02., dann wieder 31.03. (ab dem Vertragsbeginn gerechnet, nicht 28.03.)
+        val faelle = mapOf("2026-02-15" to "2026-02-28 · 13", "2026-03-01" to "2026-03-31 · 30", "2026-03-31" to "2026-03-31 · 0")
+        for ((tag, erwartet) in faelle) {
+            waechterTest(jetzt = Instant.parse("${tag}T08:00:00Z")) {
+                post("/vertraege", subscription(vertragsbeginn = "2026-01-31"))
+                assertEquals(listOf("Netflix · NAECHSTE_ZAHLUNG · $erwartet · ruhig"), get("/uebersicht").objekt().liste("ereignisse"), tag)
+            }
+        }
+    }
+
+    @Test
+    fun `quartalsweise kommt die nächste Zahlung alle drei Monate`() =
+        waechterTest(jetzt = Instant.parse("2026-11-29T08:00:00Z")) {
+            post("/vertraege", subscription(vertragsbeginn = "2026-01-10", zahlungsintervall = "QUARTALSWEISE"))
+
+            assertEquals(listOf("Netflix · NAECHSTE_ZAHLUNG · 2027-01-10 · 42 · ruhig"), get("/uebersicht").objekt().liste("ereignisse"))
+        }
+
+    @Test
+    fun `jährlich ab einem 29_ Februar zahlt man in Nichtschaltjahren am 28_ Februar`() =
+        waechterTest(jetzt = Instant.parse("2026-11-29T08:00:00Z")) {
+            post("/vertraege", subscription(vertragsbeginn = "2024-02-29", zahlungsintervall = "JAEHRLICH"))
+
+            assertEquals(listOf("Netflix · NAECHSTE_ZAHLUNG · 2027-02-28 · 91 · ruhig"), get("/uebersicht").objekt().liste("ereignisse"))
+        }
+
+    @Test
+    fun `beginnt eine Subscription erst, ist die nächste Zahlung am Vertragsbeginn`() =
+        waechterTest(jetzt = Instant.parse("2026-11-29T08:00:00Z")) {
+            post("/vertraege", subscription(vertragsbeginn = "2027-01-05", zahlungsintervall = "HALBJAEHRLICH"))
+
+            assertEquals(listOf("Netflix · NAECHSTE_ZAHLUNG · 2027-01-05 · 37 · ruhig"), get("/uebersicht").objekt().liste("ereignisse"))
+        }
+
+    @Test
+    fun `eine gekündigte Subscription zeigt nur ihren Kündigungstermin, keine Zahlung`() =
+        waechterTest(jetzt = Instant.parse("2026-11-29T08:00:00Z")) {
+            val id = post("/vertraege", subscription(vertragsbeginn = "2026-11-14")).objekt().text("id")
+            post("/vertraege/$id/kuendigung", buildJsonObject { put("kuendigungstermin", "2026-12-31") })
+
+            assertEquals(listOf("Netflix · KUENDIGUNGSTERMIN · 2026-12-31 · 32 · ruhig"), get("/uebersicht").objekt().liste("ereignisse"))
         }
 
     @Test
