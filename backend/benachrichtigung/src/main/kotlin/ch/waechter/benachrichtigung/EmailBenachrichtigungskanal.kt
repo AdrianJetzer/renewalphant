@@ -45,7 +45,7 @@ class EmailBenachrichtigungskanal(private val zugang: SmtpZugang) : Benachrichti
     override suspend fun senden(benachrichtigung: Benachrichtigung, empfaenger: Empfaenger) {
         val adresse = requireNotNull(empfaenger.email) { "Es ist keine E-Mail-Adresse eingestellt." }
         val nachricht = MimeMessage(session).apply {
-            setFrom(InternetAddress(zugang.absender, "Vertrags-Wächter", "UTF-8"))
+            setFrom(InternetAddress(zugang.absender, "Renewalphant", "UTF-8"))
             setRecipient(Message.RecipientType.TO, InternetAddress(adresse, true))
             setSubject(benachrichtigung.betreff, "UTF-8")
             setText(benachrichtigung.text, "UTF-8")

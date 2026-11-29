@@ -20,7 +20,7 @@ export function Kopf({ heute }: { heute: Date }) {
   return (
     <header className="flex items-center justify-between gap-4 py-6 text-sm">
       <span className="font-serif text-[26px] leading-none tracking-tight">
-        Wächter<span className="text-primary">.</span>
+        Renewalphant<span className="text-primary">.</span>
       </span>
       <span className="flex items-center gap-4 text-muted-foreground">
         <span className="hidden sm:inline">{wochentagLang(heute, zeitzone)}</span>

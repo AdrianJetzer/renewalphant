@@ -193,7 +193,7 @@ class BenachrichtigungTest {
 
         perEmail()
         assertEquals(HttpStatusCode.NoContent, post("/einstellungen/test-benachrichtigung", rohtext = "").status)
-        assertEquals(listOf("Test-E-Mail vom Vertrags-Wächter"), betreffzeilen())
+        assertEquals(listOf("Test-E-Mail von Renewalphant"), betreffzeilen())
         assertEquals("anna@example.ch", email.empfangen.single().empfaenger.email)
 
         email.fehlschlagen = true

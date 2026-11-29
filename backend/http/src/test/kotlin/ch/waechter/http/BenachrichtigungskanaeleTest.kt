@@ -126,6 +126,6 @@ class BenachrichtigungskanaeleTest {
         empfaengerFuerBeide("EMAIL")
         assertEquals(HttpStatusCode.NoContent, post("/einstellungen/test-benachrichtigung", testPush).status)
         assertEquals(0 to 1, versendet())
-        assertEquals("Test-Push vom Vertrags-Wächter", push.empfangen.single().benachrichtigung.betreff)
+        assertEquals("Test-Push von Renewalphant", push.empfangen.single().benachrichtigung.betreff)
     }
 }

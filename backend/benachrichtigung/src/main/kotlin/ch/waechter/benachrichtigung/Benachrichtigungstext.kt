@@ -52,11 +52,11 @@ fun FaelligeBenachrichtigung.alsBenachrichtigung(appUrl: String): Benachrichtigu
 /** Die Test-Benachrichtigung aus den Einstellungen. Sie kommt nicht ins Benachrichtigungsprotokoll. */
 fun testBenachrichtigung(art: Benachrichtigungskanalart, appUrl: String) = when (art) {
     Benachrichtigungskanalart.EMAIL -> Benachrichtigung(
-        betreff = "Test-E-Mail vom Vertrags-Wächter",
+        betreff = "Test-E-Mail von Renewalphant",
         text = "Diese E-Mail ist angekommen, der Versand funktioniert also.\n\nZur App: ${appUrl.trimEnd('/')}",
     )
     Benachrichtigungskanalart.PUSH -> Benachrichtigung(
-        betreff = "Test-Push vom Vertrags-Wächter",
+        betreff = "Test-Push von Renewalphant",
         text = "Diese Push-Benachrichtigung ist angekommen, der Versand über ntfy funktioniert also.",
         link = appUrl,
     )

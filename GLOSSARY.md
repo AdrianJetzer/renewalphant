@@ -1,4 +1,4 @@
-# Vertrags-Wächter
+# Renewalphant
 
 Erfasst die laufenden Verträge einer einzelnen Person, kennt ihre Laufzeiten und Kündigungsfristen und erinnert rechtzeitig, bevor eine Kündigung nicht mehr möglich ist.
 

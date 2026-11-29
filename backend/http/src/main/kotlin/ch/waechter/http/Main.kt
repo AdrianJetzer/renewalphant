@@ -59,7 +59,7 @@ private fun serverStarten(datenbankpfad: Path) {
 /** Ersetzt das TOTP-Geheimnis und zeigt es als QR-Code und als Klartext-Schlüssel für die Authenticator-App. */
 private fun totpEinrichtenUndZeigen(datenbankpfad: Path) {
     val geheimnis = totpEinrichten(datenbankpfad)
-    val name = URLEncoder.encode("Vertrags-Wächter", Charsets.UTF_8).replace("+", "%20")
+    val name = URLEncoder.encode("Renewalphant", Charsets.UTF_8).replace("+", "%20")
     val uri = "otpauth://totp/$name?secret=$geheimnis&issuer=$name&algorithm=SHA1&digits=6&period=${Totp.SCHRITT_SEKUNDEN}"
     println()
     println(qrFuersTerminal(QrCode.encodeText(uri, QrCode.Ecc.MEDIUM)))

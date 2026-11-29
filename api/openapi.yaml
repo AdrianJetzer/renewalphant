@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: Vertrags-Wächter
+  title: Renewalphant
   version: 0.10.0
   description: |
-    API-Vertrag zwischen Backend und Frontend des Vertrags-Wächters.
+    API-Vertrag zwischen Backend und Frontend von Renewalphant.
     Diese Datei ist handgeschrieben und das Original (ADR-0001).
     Fachbegriffe folgen dem GLOSSARY.md (ADR-0004).
     Abgeleitete Werte sind `readOnly`: Das Backend berechnet sie, der Client schickt sie nie.

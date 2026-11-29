@@ -1,6 +1,6 @@
 # Betrieb
 
-Wie der Vertrags-Wächter auf dem Server läuft, wie er dort hinkommt und wie die Daten gesichert sind.
+Wie Renewalphant auf dem Server läuft, wie er dort hinkommt und wie die Daten gesichert sind.
 
 ```
 Push auf main ──► CI: Tests ──► Images nach GHCR (Tag = Commit-SHA) ──► SSH: deploy.sh <sha>
@@ -36,7 +36,7 @@ sudo mkdir -p /srv/vertrags-waechter/daten /srv/vertrags-waechter/backup && sudo
 
 ### Namen und TLS
 
-Der Wächter läuft auf dem Specrun-Server (Hetzner, `2.29.223.205`). Die Namen kommen von sslip.io, das jeden Namen `<irgendwas>.2-29-223-205.sslip.io` auf diese IP auflöst. Eigene DNS-Einträge braucht es also nicht:
+Renewalphant läuft auf dem Specrun-Server (Hetzner, `2.29.223.205`). Die Namen kommen von sslip.io, das jeden Namen `<irgendwas>.2-29-223-205.sslip.io` auf diese IP auflöst. Eigene DNS-Einträge braucht es also nicht:
 
 | Name | Zweck |
 |---|---|
@@ -46,7 +46,7 @@ Der Wächter läuft auf dem Specrun-Server (Hetzner, `2.29.223.205`). Die Namen 
 Die Ports 80 und 443 gehören dem Caddy des Servers (`/opt/specrun/caddy`, Docker-Netz `web`). Er holt die Zertifikate bei Let's Encrypt und leitet beide Namen an unseren Caddy weiter, der ohne eigene Ports im selben Netz unter `waechter-caddy` hängt. Dafür bekommt `/opt/specrun/caddy/Caddyfile` einmal von Hand diesen Block, am Ende der Datei:
 
 ```
-# Vertrags-Wächter (deploy/server/ im Repo vertrags-waechter): TLS hier, alles andere in dessen eigenem Caddy.
+# Renewalphant (deploy/server/ im Repo renewalphant): TLS hier, alles andere in dessen eigenem Caddy.
 waechter.2-29-223-205.sslip.io, ntfy.2-29-223-205.sslip.io {
 	reverse_proxy waechter-caddy:80
 }
@@ -58,7 +58,7 @@ Ein Block mit genauem Namen geht dem Sammelblock `https://` der Läufe vor; die 
 cd /opt/specrun/caddy && docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
 ```
 
-Bis der Wächter zum ersten Mal läuft, antworten die beiden Namen mit 502. Heisst das Netz anders als `web`, steht sein Name als `PROXY_NETZ` in der `.env`.
+Bis Renewalphant zum ersten Mal läuft, antworten die beiden Namen mit 502. Heisst das Netz anders als `web`, steht sein Name als `PROXY_NETZ` in der `.env`.
 
 ### E-Mail über Brevo
 

@@ -37,7 +37,7 @@ export function Anmelden() {
         className="rounded-[28px] bg-[#121016] p-7 text-[#ECE8F2] shadow-[0_30px_60px_-30px_rgba(18,16,22,0.7)] ring-1 ring-white/[0.06] sm:p-9 dark:bg-[#0B0A0E] dark:ring-white/10"
       >
         <h1 className="font-serif text-[40px] leading-none tracking-tight">
-          Wächter<span className="text-violet-400">.</span>
+          Renewalphant<span className="text-violet-400">.</span>
         </h1>
         <p className="mt-3 text-[15px] text-stone-400">Mit Passwort und dem Code aus der Authenticator-App anmelden.</p>
 

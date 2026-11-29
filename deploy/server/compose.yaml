@@ -1,4 +1,4 @@
-# Der Vertrags-Wächter auf dem Server. Die Werte kommen aus .env (Vorlage: env.example), siehe docs/betrieb.md.
+# Renewalphant auf dem Server (Verzeichnisse und Images heissen weiter vertrags-waechter). Die Werte kommen aus .env (Vorlage: env.example), siehe docs/betrieb.md.
 # Die Action kopiert dieses Verzeichnis bei jedem Deploy auf den Server; .env bleibt dort und kommt nie ins Repo.
 name: vertrags-waechter
 
