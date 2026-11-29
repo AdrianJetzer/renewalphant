@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { Eingabefehler, einstellungenAbfrage, einstellungenSpeichern, testBenachrichtigungSenden } from '@/api/abfragen';
-import type { Benachrichtigungskanalart, Einstellungen } from '@/api/client';
+import type { Benachrichtigungskanalart, Einstellungen, EinstellungenEingabe } from '@/api/client';
 import { Feld, Meldung } from '@/components/Feld';
 import { Kopf } from '@/components/Kopf';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { sanft } from '@/lib/bewegung';
+import { datum } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 const BENACHRICHTIGUNGSKANAELE: { kanal: Benachrichtigungskanalart; titel: string; text: string }[] = [
@@ -29,6 +30,8 @@ type Werte = {
   ntfyTopic: string;
   name: string;
   anschrift: string;
+  eurChf: string;
+  usdChf: string;
 };
 
 const ausEinstellungen = (e: Einstellungen): Werte => ({
@@ -41,14 +44,22 @@ const ausEinstellungen = (e: Einstellungen): Werte => ({
   ntfyTopic: e.benachrichtigung.empfaenger.ntfyTopic ?? '',
   name: e.absenderdaten.name ?? '',
   anschrift: e.absenderdaten.anschrift ?? '',
+  eurChf: String(e.umrechnungskurse.eurChf),
+  usdChf: String(e.umrechnungskurse.usdChf),
 });
+
+/** „0,93“ oder „0.93“ → 0.93. Was keine Zahl ist, bleibt NaN und wird vor dem Senden gemeldet. */
+const kursLesen = (text: string) => {
+  const t = text.trim().replace(',', '.');
+  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+};
 
 /** „30, 7“ → [30, 7]. Was keine ganze Zahl ist, bleibt NaN und wird vor dem Senden gemeldet. */
 const tageLesen = (text: string) => text.split(/[\s,;]+/).filter(Boolean).map((t) => (/^\d+$/.test(t) ? Number(t) : NaN));
 
 const leerAlsNull = (text: string) => (text.trim() ? text : null);
 
-const zuEinstellungen = (w: Werte): Einstellungen => ({
+const zuEinstellungen = (w: Werte): EinstellungenEingabe => ({
   zeitzone: w.zeitzone,
   versandzeit: w.versandzeit,
   vorlaufzeiten: { kuendigungserinnerung: tageLesen(w.kuendigungserinnerung), ablaufbenachrichtigung: tageLesen(w.ablaufbenachrichtigung) },
@@ -57,6 +68,7 @@ const zuEinstellungen = (w: Werte): Einstellungen => ({
     empfaenger: { email: leerAlsNull(w.email), ntfyTopic: leerAlsNull(w.ntfyTopic) },
   },
   absenderdaten: { name: leerAlsNull(w.name), anschrift: leerAlsNull(w.anschrift) },
+  umrechnungskurse: { eurChf: kursLesen(w.eurChf), usdChf: kursLesen(w.usdChf) },
 });
 
 /** Alle Zeitzonen, die der Browser kennt; die gespeicherte steht sicher dabei. */
@@ -124,6 +136,9 @@ function Formular({ gespeichert }: { gespeichert: Einstellungen }) {
     const unlesbar: Record<string, string> = {};
     for (const art of ['kuendigungserinnerung', 'ablaufbenachrichtigung'] as const) {
       if (eingabe.vorlaufzeiten[art].some(Number.isNaN)) unlesbar[`vorlaufzeiten.${art}`] = 'Bitte ganze Tage, durch Komma getrennt, z. B. 30, 7.';
+    }
+    for (const kurs of ['eurChf', 'usdChf'] as const) {
+      if (Number.isNaN(eingabe.umrechnungskurse[kurs])) unlesbar[`umrechnungskurse.${kurs}`] = 'Bitte den Kurs als Zahl angeben, z. B. 0.93.';
     }
     setTageFehler(unlesbar);
     if (Object.keys(unlesbar).length === 0) speichern.mutate(eingabe);
@@ -200,6 +215,20 @@ function Formular({ gespeichert }: { gespeichert: Einstellungen }) {
         <Feld id="anschrift" label="Anschrift" optional fehler={fehler['absenderdaten.anschrift']}>
           <Textarea id="anschrift" autoComplete="street-address" rows={3} value={werte.anschrift} onChange={setzen('anschrift')} placeholder={'Strasse Nr.\nPLZ Ort'} />
         </Feld>
+      </Abschnitt>
+
+      <Abschnitt
+        titel="Umrechnungskurse"
+        text={`Rechnen EUR und USD für die Summen auf der Startseite in CHF um. Die App holt keine Kurse, du führst sie selbst nach. Stand ${datum(gespeichert.umrechnungskurse.stand)}.`}
+      >
+        <div className="grid gap-6 sm:grid-cols-2">
+          <Feld id="eurChf" label="1 EUR in CHF" fehler={fehler['umrechnungskurse.eurChf']}>
+            <Input id="eurChf" inputMode="decimal" value={werte.eurChf} onChange={setzen('eurChf')} aria-invalid={!!fehler['umrechnungskurse.eurChf']} className="tabular" />
+          </Feld>
+          <Feld id="usdChf" label="1 USD in CHF" fehler={fehler['umrechnungskurse.usdChf']}>
+            <Input id="usdChf" inputMode="decimal" value={werte.usdChf} onChange={setzen('usdChf')} aria-invalid={!!fehler['umrechnungskurse.usdChf']} className="tabular" />
+          </Feld>
+        </div>
       </Abschnitt>
 
       <Abschnitt titel="Zeit" text="Bestimmt, welcher Tag heute ist und wann Benachrichtigungen verschickt werden.">

@@ -12,6 +12,7 @@ import ch.waechter.fachschicht.Vertrag
 import ch.waechter.fachschicht.auswerten
 import ch.waechter.fachschicht.kuendigungsterminVerstoss
 import ch.waechter.fachschicht.kuendigungsterminVorschlag
+import ch.waechter.fachschicht.mitStandDerKurse
 import ch.waechter.fachschicht.uebersicht
 import ch.waechter.fachschicht.vertragsbeginnVerstoss
 import ch.waechter.persistenz.Datenbank
@@ -107,7 +108,7 @@ fun Application.vertragsWaechter(abhaengigkeiten: Abhaengigkeiten): Benachrichti
             nurMitSession(zugang) {
                 get("/uebersicht") {
                     val e = einstellungen.lesen()
-                    call.respond(UebersichtAntwort.von(uebersicht(vertraege.alle(), heute(e), e.vorlaufzeiten)))
+                    call.respond(UebersichtAntwort.von(uebersicht(vertraege.alle(), heute(e), e.vorlaufzeiten, e.umrechnungskurse)))
                 }
                 route("/einstellungen") {
                     get { call.respond(EinstellungenJson.von(einstellungen.lesen())) }
@@ -131,10 +132,11 @@ fun Application.vertragsWaechter(abhaengigkeiten: Abhaengigkeiten): Benachrichti
                         when (val ergebnis = eingabe.pruefen()) {
                             is Einstellungspruefung.Ungueltig -> call.ungueltig(ergebnis.fehler)
                             is Einstellungspruefung.Gueltig -> {
-                                einstellungen.speichern(ergebnis.einstellungen)
+                                val neu = ergebnis.einstellungen.mitStandDerKurse(bisher = einstellungen.lesen().umrechnungskurse, heute = heute(ergebnis.einstellungen))
+                                einstellungen.speichern(neu)
                                 // Eine längere Vorlaufzeit oder eine andere Versandzeit soll sofort wirken, nicht erst morgen.
                                 lauf.anstossen()
-                                call.respond(EinstellungenJson.von(ergebnis.einstellungen))
+                                call.respond(EinstellungenJson.von(neu))
                             }
                         }
                     }
@@ -147,7 +149,7 @@ fun Application.vertragsWaechter(abhaengigkeiten: Abhaengigkeiten): Benachrichti
 }
 
 private fun Route.vertragsRouten(vertraege: VertragRepository, einstellungen: EinstellungenRepository, heute: () -> LocalDate) {
-    fun antwort(v: Vertrag) = VertragAntwort.von(v, heute())
+    fun antwort(v: Vertrag) = VertragAntwort.von(v, heute(), einstellungen.lesen().umrechnungskurse)
     route("/vertraege") {
         get("/{id}/kuendigungsschreiben") {
             // Fehler gehen als JSON hinaus, auch wenn der Client nur PDF oder Text annimmt; sonst machte Ktor daraus 406.
@@ -175,7 +177,8 @@ private fun Route.vertragsRouten(vertraege: VertragRepository, einstellungen: Ei
                 ?.toSet()
                 ?: setOf(Status.AKTIV, Status.GEKUENDIGT)
             val heute = heute()
-            call.respond(vertraege.alle().map { VertragAntwort.von(it, heute) }.filter { it.status in filter })
+            val kurse = einstellungen.lesen().umrechnungskurse
+            call.respond(vertraege.alle().map { VertragAntwort.von(it, heute, kurse) }.filter { it.status in filter })
         }
         post {
             val eingabe = call.eingabeLesen<VertragEingabe>() ?: return@post

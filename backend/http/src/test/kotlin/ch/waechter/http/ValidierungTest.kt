@@ -44,7 +44,7 @@ class ValidierungTest {
     @Test
     fun `der Betrag darf nicht unsinnig gross sein`() = waechterTest {
         assertEquals(
-            mapOf("betrag" to "Der Betrag darf höchstens CHF 1'000'000.00 sein."),
+            mapOf("betrag" to "Der Betrag darf höchstens 1'000'000.00 sein."),
             fehlerBeimErfassen(subscription(betrag = 1e20)),
         )
     }

@@ -39,8 +39,8 @@ export function Startseite() {
                 <Kostenleiste kosten={u.kosten} vertraege={laufend} />
               </div>
             )}
-            {subscriptions.length > 0 && <Liste titel="Subscriptions" vertraege={subscriptions} summe={u?.kosten.subscriptions} />}
-            {laufzeitvertraege.length > 0 && <Liste titel="Verträge" vertraege={laufzeitvertraege} summe={u?.kosten.laufzeitvertraege} />}
+            {subscriptions.length > 0 && <Liste titel="Subscriptions" vertraege={subscriptions} summe={u && { chf: u.kosten.subscriptions, umgerechnet: u.kosten.umgerechnet.subscriptions }} />}
+            {laufzeitvertraege.length > 0 && <Liste titel="Verträge" vertraege={laufzeitvertraege} summe={u && { chf: u.kosten.laufzeitvertraege, umgerechnet: u.kosten.umgerechnet.laufzeitvertraege }} />}
             <div className="mt-12">
               <Link to="/vertraege/neu" className={buttonVariants({ variant: 'outline' })}>
                 Vertrag erfassen

@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { api, type Benachrichtigungskanalart, type Einstellungen, type VertragEingabe } from './client';
+import { api, type Benachrichtigungskanalart, type EinstellungenEingabe, type VertragEingabe } from './client';
 
 /** Die laufenden Verträge (aktiv und gekündigt). */
 export const vertraegeAbfrage = queryOptions({
@@ -95,7 +95,7 @@ export const einstellungenAbfrage = queryOptions({
   },
 });
 
-export async function einstellungenSpeichern(einstellungen: Einstellungen) {
+export async function einstellungenSpeichern(einstellungen: EinstellungenEingabe) {
   const { data, error, response } = await api.PUT('/einstellungen', { body: einstellungen });
   if (data) return data;
   if (error && 'fehler' in error) throw new Eingabefehler(error.fehler);

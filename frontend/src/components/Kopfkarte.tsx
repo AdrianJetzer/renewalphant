@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 import type { Frist } from '@/api/client';
 import { sanft } from '@/lib/bewegung';
-import { chf, datum, EREIGNIS, tageWort } from '@/lib/format';
+import { datum, EREIGNIS, betragMitWaehrung, tageWort } from '@/lib/format';
 import { vertragsfarbe } from '@/lib/vertragsfarbe';
 import { cn } from '@/lib/utils';
 
@@ -64,7 +64,7 @@ function Fokus({ frist }: { frist: Frist }) {
       </h1>
       <p className="mt-4 max-w-md text-[15px] leading-relaxed text-stone-400">
         {verlaengerung
-          ? `Kündigungsstichtag ${datum(frist.datum)}. Sonst verlängert bis ${datum(verlaengerung.bis)} – ${chf(verlaengerung.kosten)} mehr.`
+          ? `Kündigungsstichtag ${datum(frist.datum)}. Sonst verlängert bis ${datum(verlaengerung.bis)} – ${betragMitWaehrung(verlaengerung.kosten, frist.waehrung)} mehr.`
           : `Laufzeitende ${datum(frist.datum)}. Keine Kündigung nötig.`}
       </p>
       {verlaengerung && frist.dringend && (

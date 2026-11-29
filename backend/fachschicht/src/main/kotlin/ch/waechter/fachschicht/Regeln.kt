@@ -31,7 +31,7 @@ fun vertragsbeginnVerstoss(vertragsbeginn: LocalDate, kuendigung: Kuendigung?): 
 /** Fachliche Regel für den Betrag: Die deutsche Meldung, wenn sie verletzt ist, sonst null. */
 fun betragVerstoss(betrag: BigDecimal): String? = when {
     betrag.signum() <= 0 -> "Der Betrag muss grösser als 0 sein."
-    betrag > HOECHSTBETRAG -> "Der Betrag darf höchstens CHF 1'000'000.00 sein."
+    betrag > HOECHSTBETRAG -> "Der Betrag darf höchstens 1'000'000.00 sein."
     betrag.stripTrailingZeros().scale() > 2 -> "Der Betrag darf höchstens zwei Nachkommastellen haben."
     else -> null
 }

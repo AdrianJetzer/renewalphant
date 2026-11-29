@@ -2,21 +2,22 @@ import { Link } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 import type { Vertrag } from '@/api/client';
 import { sanft } from '@/lib/bewegung';
-import { chf, kurzinfo } from '@/lib/format';
+import { betragMitWaehrung, kurzinfo, summe as summeText } from '@/lib/format';
 import { vertragsfarbe } from '@/lib/vertragsfarbe';
 import { Abzeichen } from './Abzeichen';
 import { Monogramm } from './Monogramm';
 
 /**
  * Eine sachliche Liste von Verträgen, Zeilen statt Karten.
- * [summe] sind die Monatskosten der Liste, wie sie das Backend in der Übersicht liefert; ohne sie keine Summe (Archiv).
+ * [summe] sind die Monatskosten der Liste in CHF, wie sie das Backend in der Übersicht liefert, samt der Angabe, ob umgerechnet
+ * wurde; ohne sie keine Summe (Archiv).
  */
-export function Liste({ titel, vertraege, summe }: { titel: string; vertraege: Vertrag[]; summe?: number }) {
+export function Liste({ titel, vertraege, summe }: { titel: string; vertraege: Vertrag[]; summe?: { chf: number; umgerechnet: boolean } }) {
   return (
     <section className="mt-16">
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="font-serif text-[34px] leading-none">{titel}</h2>
-        {summe !== undefined && <span className="tabular text-sm text-muted-foreground">{chf(summe)} / Monat</span>}
+        {summe !== undefined && <span className="tabular text-sm text-muted-foreground">{summeText(summe.chf, summe.umgerechnet)} / Monat</span>}
       </div>
       <ul className="mt-5">
         {vertraege.map((v, i) => (
@@ -45,7 +46,7 @@ export function Liste({ titel, vertraege, summe }: { titel: string; vertraege: V
               </div>
               {v.status !== 'BEENDET' && (
                 <div className="text-right">
-                  <div className="tabular font-medium">{chf(v.monatskosten)}</div>
+                  <div className="tabular font-medium">{betragMitWaehrung(v.monatskosten, v.waehrung)}</div>
                   <div className="text-[11px] text-muted-foreground">pro Monat</div>
                 </div>
               )}

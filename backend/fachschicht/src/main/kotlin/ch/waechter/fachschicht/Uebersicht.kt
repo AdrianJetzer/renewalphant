@@ -42,17 +42,26 @@ data class Ereignis(
 /** Das Laufzeitende nach einer Verlängerung und was sie kostet (Monatskosten × Verlängerungsperiode). */
 data class Verlaengerung(val bis: LocalDate, val kosten: BigDecimal)
 
-/** Kosten aller nicht beendeten Verträge, in CHF. */
+/** Kosten aller nicht beendeten Verträge, in CHF umgerechnet. */
 data class Kosten(
     val monat: BigDecimal,
     val jahr: BigDecimal,
     val subscriptions: BigDecimal,
     val laufzeitvertraege: BigDecimal,
     val anzahlAktiv: Int,
-)
+    /** Welche Summen eine Fremdwährung enthalten und darum nur ungefähr stimmen; [Umgerechnet.monat] gilt auch für [jahr]. */
+    val umgerechnet: Umgerechnet,
+) {
+    data class Umgerechnet(val monat: Boolean, val subscriptions: Boolean, val laufzeitvertraege: Boolean)
+}
 
 /** Dringend ist eine Frist innerhalb der längsten Vorlaufzeit ihrer Art. */
-fun uebersicht(vertraege: List<Vertrag>, heute: LocalDate, vorlaufzeiten: Vorlaufzeiten = Vorlaufzeiten()): Uebersicht {
+fun uebersicht(
+    vertraege: List<Vertrag>,
+    heute: LocalDate,
+    vorlaufzeiten: Vorlaufzeiten = Vorlaufzeiten(),
+    umrechnungskurse: Umrechnungskurse = Umrechnungskurse(),
+): Uebersicht {
     val ausgewertet = vertraege.map { it to it.auswerten(heute) }.filter { (_, a) -> a.status != Status.BEENDET }
     val alle = ausgewertet.flatMap { (v, a) -> v.ereignisse(a, heute, vorlaufzeiten) }
         .sortedWith(compareBy({ it.datum }, { it.vertrag.name }))
@@ -61,7 +70,7 @@ fun uebersicht(vertraege: List<Vertrag>, heute: LocalDate, vorlaufzeiten: Vorlau
         heute = heute,
         fristen = alle.filter { it.art.istFrist },
         ereignisse = alle.filter { it.datum <= horizont },
-        kosten = kosten(ausgewertet.map { (_, a) -> a }),
+        kosten = kosten(ausgewertet, umrechnungskurse),
     )
 }
 
@@ -94,15 +103,21 @@ fun Vertrag.verlaengerung(a: Auswertung): Verlaengerung? {
     return Verlaengerung(bis, kosten = a.monatskosten.multiply(modell.verlaengerungsperiodeMonate.toBigDecimal()))
 }
 
-private fun kosten(nichtBeendet: List<Auswertung>): Kosten {
-    fun summe(auswahl: List<Auswertung>) = auswahl.fold(BigDecimal("0.00")) { s, a -> s + a.monatskosten }
+/** Die Monatskosten jedes Vertrags in CHF umgerechnet, dann summiert. */
+private fun kosten(nichtBeendet: List<Pair<Vertrag, Auswertung>>, kurse: Umrechnungskurse): Kosten {
+    fun summe(auswahl: List<Pair<Vertrag, Auswertung>>) =
+        auswahl.fold(BigDecimal("0.00")) { s, (v, a) -> s + kurse.inChf(a.monatskosten, v.waehrung) }
+    fun umgerechnet(auswahl: List<Pair<Vertrag, Auswertung>>) = auswahl.any { (v, _) -> v.waehrung != Waehrung.CHF }
+    val subscriptions = nichtBeendet.filter { (_, a) -> a.gruppe == Gruppe.SUBSCRIPTION }
+    val laufzeitvertraege = nichtBeendet.filter { (_, a) -> a.gruppe == Gruppe.LAUFZEITVERTRAG }
     val monat = summe(nichtBeendet)
     return Kosten(
         monat = monat,
         jahr = monat.multiply(BigDecimal(12)),
-        subscriptions = summe(nichtBeendet.filter { it.gruppe == Gruppe.SUBSCRIPTION }),
-        laufzeitvertraege = summe(nichtBeendet.filter { it.gruppe == Gruppe.LAUFZEITVERTRAG }),
-        anzahlAktiv = nichtBeendet.count { it.status == Status.AKTIV },
+        subscriptions = summe(subscriptions),
+        laufzeitvertraege = summe(laufzeitvertraege),
+        anzahlAktiv = nichtBeendet.count { (_, a) -> a.status == Status.AKTIV },
+        umgerechnet = Kosten.Umgerechnet(umgerechnet(nichtBeendet), umgerechnet(subscriptions), umgerechnet(laufzeitvertraege)),
     )
 }
 

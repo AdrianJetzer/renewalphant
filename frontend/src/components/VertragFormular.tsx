@@ -2,13 +2,13 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Eingabefehler, einstellungenAbfrage, vertragSpeichern } from '@/api/abfragen';
-import type { Benachrichtigungskanalart, Einstellungen, Kuendigungsfrist, Laufzeitmodell, Vertrag, VertragEingabe, Zahlungsintervall } from '@/api/client';
+import type { Benachrichtigungskanalart, Einstellungen, Kuendigungsfrist, Laufzeitmodell, Vertrag, VertragEingabe, Waehrung, Zahlungsintervall } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Feld, Meldung } from '@/components/Feld';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
-import { heuteIso, ZAHLUNGSINTERVALL } from '@/lib/format';
+import { heuteIso, WAEHRUNGEN, ZAHLUNGSINTERVALL } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 type Art = Laufzeitmodell['art'];
@@ -47,6 +47,7 @@ type Werte = {
   notiz: string;
   vertragsbeginn: string;
   betrag: string;
+  waehrung: Waehrung;
   zahlungsintervall: Zahlungsintervall;
   art: Art;
   laufzeitMonate: string;
@@ -68,6 +69,7 @@ function ausVertrag(v: Vertrag | undefined, zeitzone: string | undefined): Werte
     notiz: v?.notiz ?? '',
     vertragsbeginn: v?.vertragsbeginn ?? heuteIso(zeitzone),
     betrag: v ? v.betrag.toFixed(2) : '',
+    waehrung: v?.waehrung ?? 'CHF',
     zahlungsintervall: v?.zahlungsintervall ?? 'MONATLICH',
     art: modell?.art ?? 'JEDERZEIT_KUENDBAR',
     laufzeitMonate: modell && 'laufzeitMonate' in modell ? String(modell.laufzeitMonate) : '12',
@@ -112,6 +114,7 @@ const zuEingabe = (w: Werte): VertragEingabe => ({
   notiz: w.notiz.trim() || null,
   vertragsbeginn: w.vertragsbeginn,
   betrag: zahlLesen(w.betrag),
+  waehrung: w.waehrung,
   zahlungsintervall: w.zahlungsintervall,
   laufzeitmodell: laufzeitmodell(w),
   benachrichtigungskanaele: BENACHRICHTIGUNGSWAHL.find((b) => b.wahl === w.benachrichtigung)!.benachrichtigungskanaele,
@@ -219,8 +222,23 @@ export function VertragFormular({ vertrag }: { vertrag?: Vertrag }) {
       )}
 
       <div className="grid gap-6 sm:grid-cols-2">
-        <Feld id="betrag" label="Betrag in CHF" fehler={fehler.betrag}>
-          <Input id="betrag" inputMode="decimal" value={werte.betrag} onChange={setzen('betrag')} aria-invalid={!!fehler.betrag} placeholder="0.00" className="tabular" />
+        <Feld id="betrag" label="Betrag" fehler={fehler.betrag ?? fehler.waehrung}>
+          <div className="flex gap-2">
+            <NativeSelect
+              aria-label="Währung"
+              value={werte.waehrung}
+              onChange={setzen('waehrung')}
+              aria-invalid={!!fehler.waehrung}
+              className="w-[6.75rem] shrink-0"
+            >
+              {WAEHRUNGEN.map((w) => (
+                <option key={w} value={w}>
+                  {w}
+                </option>
+              ))}
+            </NativeSelect>
+            <Input id="betrag" inputMode="decimal" value={werte.betrag} onChange={setzen('betrag')} aria-invalid={!!fehler.betrag} placeholder="0.00" className="tabular" />
+          </div>
         </Feld>
         <Feld id="zahlungsintervall" label="Zahlungsintervall" fehler={fehler.zahlungsintervall}>
           <NativeSelect id="zahlungsintervall" value={werte.zahlungsintervall} onChange={setzen('zahlungsintervall')} aria-invalid={!!fehler.zahlungsintervall}>

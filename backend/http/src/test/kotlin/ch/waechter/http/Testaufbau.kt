@@ -206,12 +206,14 @@ fun subscription(
     zahlungsintervall: String = "MONATLICH",
     notiz: String? = null,
     vertragsbeginn: String = "2021-03-12",
+    waehrung: String? = null,
 ): JsonObject = buildJsonObject {
     put("name", name)
     put("anbieter", anbieter)
     if (notiz != null) put("notiz", notiz)
     put("vertragsbeginn", vertragsbeginn)
     put("betrag", betrag)
+    if (waehrung != null) put("waehrung", waehrung)
     put("zahlungsintervall", zahlungsintervall)
     putJsonObject("laufzeitmodell") { put("art", "JEDERZEIT_KUENDBAR") }
 }
@@ -225,11 +227,13 @@ fun automatischeVerlaengerung(
     verlaengerungsperiodeMonate: Int = 12,
     betrag: Number = 89,
     zahlungsintervall: String = "MONATLICH",
+    waehrung: String? = null,
 ): JsonObject = buildJsonObject {
     put("name", "Fitnesspark")
     put("anbieter", "Fitnesspark Zürich")
     put("vertragsbeginn", vertragsbeginn)
     put("betrag", betrag)
+    if (waehrung != null) put("waehrung", waehrung)
     put("zahlungsintervall", zahlungsintervall)
     putJsonObject("laufzeitmodell") {
         put("art", "AUTOMATISCHE_VERLAENGERUNG")

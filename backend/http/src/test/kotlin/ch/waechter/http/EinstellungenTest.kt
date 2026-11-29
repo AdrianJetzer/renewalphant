@@ -22,7 +22,8 @@ private val STANDARD = Json.parseToJsonElement(
       "versandzeit": "08:00",
       "vorlaufzeiten": { "kuendigungserinnerung": [30, 7], "ablaufbenachrichtigung": [30] },
       "benachrichtigung": { "standardBenachrichtigungskanaele": ["EMAIL"], "empfaenger": { "email": null, "ntfyTopic": null } },
-      "absenderdaten": { "name": null, "anschrift": null }
+      "absenderdaten": { "name": null, "anschrift": null },
+      "umrechnungskurse": { "eurChf": 0.93, "usdChf": 0.8, "stand": "2026-11-29" }
     }
     """,
 ).jsonObject
@@ -35,7 +36,8 @@ private val GUELTIG = Json.parseToJsonElement(
       "versandzeit": "07:30",
       "vorlaufzeiten": { "kuendigungserinnerung": [60, 14, 3], "ablaufbenachrichtigung": [21] },
       "benachrichtigung": { "standardBenachrichtigungskanaele": ["EMAIL", "PUSH"], "empfaenger": { "email": "anna@example.ch", "ntfyTopic": "waechter-anna_7" } },
-      "absenderdaten": { "name": "Anna Muster", "anschrift": "Bahnhofstrasse 1\n8001 Zürich" }
+      "absenderdaten": { "name": "Anna Muster", "anschrift": "Bahnhofstrasse 1\n8001 Zürich" },
+      "umrechnungskurse": { "eurChf": 0.93, "usdChf": 0.8, "stand": "2026-11-29" }
     }
     """,
 ).jsonObject

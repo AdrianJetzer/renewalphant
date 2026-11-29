@@ -6,7 +6,9 @@ import ch.waechter.fachschicht.Kuendigungsadresse
 import ch.waechter.fachschicht.Kuendigungsfrist
 import ch.waechter.fachschicht.Laufzeitmodell
 import ch.waechter.fachschicht.Status
+import ch.waechter.fachschicht.Umrechnungskurse
 import ch.waechter.fachschicht.Vertrag
+import ch.waechter.fachschicht.Waehrung
 import ch.waechter.fachschicht.Zahlungsintervall
 import ch.waechter.fachschicht.auswerten
 import ch.waechter.fachschicht.betragVerstoss
@@ -39,7 +41,8 @@ data class VertragAntwort(
     val anbieter: String,
     val notiz: String?,
     val vertragsbeginn: LocalDate,
-    @Serializable(with = FrankenSerializer::class) val betrag: BigDecimal,
+    @Serializable(with = BetragSerializer::class) val betrag: BigDecimal,
+    val waehrung: Waehrung,
     val zahlungsintervall: Zahlungsintervall,
     val laufzeitmodell: LaufzeitmodellAntwort,
     val vertragsnummer: String?,
@@ -51,10 +54,11 @@ data class VertragAntwort(
     val laufzeitende: LocalDate?,
     val kuendigungsstichtag: LocalDate?,
     val fortschritt: Double?,
-    @Serializable(with = FrankenSerializer::class) val monatskosten: BigDecimal,
+    @Serializable(with = BetragSerializer::class) val monatskosten: BigDecimal,
+    @Serializable(with = BetragSerializer::class) val monatskostenChf: BigDecimal,
 ) {
     companion object {
-        fun von(v: Vertrag, heute: LocalDate): VertragAntwort {
+        fun von(v: Vertrag, heute: LocalDate, kurse: Umrechnungskurse): VertragAntwort {
             val auswertung = v.auswerten(heute)
             return VertragAntwort(
                 id = v.id,
@@ -63,6 +67,7 @@ data class VertragAntwort(
                 notiz = v.notiz,
                 vertragsbeginn = v.vertragsbeginn,
                 betrag = v.betrag,
+                waehrung = v.waehrung,
                 zahlungsintervall = v.zahlungsintervall,
                 laufzeitmodell = LaufzeitmodellAntwort.von(v.laufzeitmodell),
                 vertragsnummer = v.vertragsnummer,
@@ -76,6 +81,7 @@ data class VertragAntwort(
                 kuendigungsstichtag = auswertung.kuendigungsstichtag,
                 fortschritt = auswertung.fortschritt,
                 monatskosten = auswertung.monatskosten,
+                monatskostenChf = kurse.inChf(auswertung.monatskosten, v.waehrung),
             )
         }
     }
@@ -135,6 +141,8 @@ data class VertragEingabe(
     val notiz: String? = null,
     val vertragsbeginn: String? = null,
     val betrag: JsonPrimitive? = null,
+    /** Fehlt sie, gilt CHF. */
+    val waehrung: String? = null,
     val zahlungsintervall: String? = null,
     val laufzeitmodell: LaufzeitmodellEingabe? = null,
     /** Fehlt oder null: Standard aus den Einstellungen. Roh gelesen, damit ein falscher Typ eine Meldung ergibt statt 400. */
@@ -193,6 +201,12 @@ fun VertragEingabe.pruefen(id: String): Pruefergebnis {
     }
     betrag?.let(::betragVerstoss)?.let { fehler["betrag"] = it }
 
+    val waehrung = when (waehrung) {
+        null -> Waehrung.CHF
+        else -> Waehrung.entries.firstOrNull { it.name == waehrung }
+            ?: null.also { fehler["waehrung"] = "Diese Währung gibt es nicht." }
+    }
+
     val zahlungsintervall = when (zahlungsintervall) {
         null -> null.also { fehler["zahlungsintervall"] = "Bitte ein Zahlungsintervall wählen." }
         else -> Zahlungsintervall.entries.firstOrNull { it.name == zahlungsintervall }
@@ -221,7 +235,7 @@ fun VertragEingabe.pruefen(id: String): Pruefergebnis {
     }
 
     if (fehler.isNotEmpty() || name == null || anbieter == null || vertragsbeginn == null ||
-        betrag == null || zahlungsintervall == null || laufzeitmodell == null
+        betrag == null || waehrung == null || zahlungsintervall == null || laufzeitmodell == null
     ) {
         return Pruefergebnis.Ungueltig(fehler)
     }
@@ -237,6 +251,7 @@ fun VertragEingabe.pruefen(id: String): Pruefergebnis {
             kuendigungsadresse = kuendigungsadresse,
             vertragsbeginn = vertragsbeginn,
             betrag = betrag,
+            waehrung = waehrung,
             zahlungsintervall = zahlungsintervall,
             laufzeitmodell = laufzeitmodell,
         ),
@@ -329,8 +344,8 @@ data class Fehler(val meldung: String)
 @Serializable
 data class Validierungsfehler(val fehler: Map<String, String>)
 
-/** Schreibt Frankenbeträge als JSON-Zahl mit zwei Nachkommastellen, ohne Umweg über Double. Nur für Antworten. */
-object FrankenSerializer : KSerializer<BigDecimal> {
+/** Schreibt Beträge (in welcher Währung auch immer) als JSON-Zahl mit zwei Nachkommastellen, ohne Umweg über Double. Nur für Antworten. */
+object BetragSerializer : KSerializer<BigDecimal> {
     override val descriptor = PrimitiveSerialDescriptor("Franken", PrimitiveKind.DOUBLE)
 
     @OptIn(ExperimentalSerializationApi::class)

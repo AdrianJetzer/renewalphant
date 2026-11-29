@@ -5,7 +5,9 @@ import ch.waechter.fachschicht.Benachrichtigungseinstellungen
 import ch.waechter.fachschicht.Benachrichtigungskanalart
 import ch.waechter.fachschicht.Einstellungen
 import ch.waechter.fachschicht.Empfaenger
+import ch.waechter.fachschicht.Umrechnungskurse
 import ch.waechter.fachschicht.Vorlaufzeiten
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -27,6 +29,9 @@ private object EinstellungenTabelle : Table("einstellungen") {
     val ntfyTopic = text("ntfy_topic").nullable()
     val absenderName = text("absender_name").nullable()
     val absenderAnschrift = text("absender_anschrift").nullable()
+    val kursEurChf = text("kurs_eur_chf").nullable()
+    val kursUsdChf = text("kurs_usd_chf").nullable()
+    val kurseStand = text("kurse_stand").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -50,6 +55,9 @@ class EinstellungenRepository internal constructor(private val datenbank: Databa
                 it[ntfyTopic] = e.benachrichtigung.empfaenger.ntfyTopic
                 it[absenderName] = e.absenderdaten.name
                 it[absenderAnschrift] = e.absenderdaten.anschrift
+                it[kursEurChf] = e.umrechnungskurse.eurChf.toPlainString()
+                it[kursUsdChf] = e.umrechnungskurse.usdChf.toPlainString()
+                it[kurseStand] = e.umrechnungskurse.stand.toString()
             }
         }
     }
@@ -67,6 +75,15 @@ private fun alsEinstellungen(zeile: ResultRow) = Einstellungen(
         empfaenger = Empfaenger(zeile[EinstellungenTabelle.empfaengerEmail], zeile[EinstellungenTabelle.ntfyTopic]),
     ),
     absenderdaten = Absenderdaten(zeile[EinstellungenTabelle.absenderName], zeile[EinstellungenTabelle.absenderAnschrift]),
+    umrechnungskurse = umrechnungskurse(zeile),
 )
+
+/** Vor der Migration gespeicherte Einstellungen haben noch keine Kurse: Dann gelten die Standardwerte. */
+private fun umrechnungskurse(zeile: ResultRow): Umrechnungskurse {
+    val eurChf = zeile[EinstellungenTabelle.kursEurChf] ?: return Umrechnungskurse()
+    val usdChf = zeile[EinstellungenTabelle.kursUsdChf] ?: return Umrechnungskurse()
+    val stand = zeile[EinstellungenTabelle.kurseStand] ?: return Umrechnungskurse()
+    return Umrechnungskurse(eurChf.toBigDecimal(), usdChf.toBigDecimal(), LocalDate.parse(stand))
+}
 
 private fun tage(text: String) = text.split(',').map(String::toInt)

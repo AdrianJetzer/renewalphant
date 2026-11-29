@@ -28,7 +28,7 @@ data class Auswertung(
      * (in der ersten Periode ab dem Vertragsbeginn). Bei befristeten Verträgen vom Vertragsbeginn bis zum Laufzeitende. 0 bis 1.
      */
     val fortschritt: Double?,
-    /** In CHF, auf Rappen gerundet. */
+    /** In der Währung des Vertrags, auf zwei Nachkommastellen gerundet. */
     val monatskosten: BigDecimal,
 )
 

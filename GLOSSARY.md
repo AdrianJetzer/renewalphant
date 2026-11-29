@@ -101,7 +101,7 @@ Die Währung, in der ein Vertrag abgerechnet wird: CHF, EUR oder USD. Jeder Vert
 _Avoid_: Devise
 
 **Umrechnungskurs**:
-Wie viel CHF eine Einheit EUR bzw. USD wert ist. Der Nutzer legt ihn selbst fest und führt ihn nach; die App holt keine Kurse. Er dient nur den Summen über mehrere Verträge, nie dem Betrag eines einzelnen Vertrags.
+Wie viel CHF eine Einheit EUR bzw. USD wert ist. Der Nutzer legt ihn selbst fest und führt ihn nach; die App holt keine Kurse. Er dient nur den Summen über mehrere Verträge, nie dem Betrag eines einzelnen Vertrags. Eine Summe, in der eine Fremdwährung umgerechnet ist, gilt als umgerechnet und stimmt nur ungefähr; die App setzt „≈“ davor. Zu den Kursen gehört ihr Stand: der Tag, an dem der Nutzer sie zuletzt geändert hat.
 _Avoid_: Wechselkurs, Tageskurs
 
 **Zahlungsintervall**:
@@ -201,7 +201,7 @@ _Avoid_: Rate-Limit, Lockout
 ### Einstellungen
 
 **Einstellungen**:
-Die vom Nutzer änderbaren Vorgaben, die für alle Verträge gelten: Zeitzone, Versandzeit, Vorlaufzeiten, Standard-Benachrichtigungskanal, Empfänger und Absenderdaten für das Kündigungsschreiben. Zugangsdaten und Geheimnisse gehören nicht dazu.
+Die vom Nutzer änderbaren Vorgaben, die für alle Verträge gelten: Zeitzone, Versandzeit, Vorlaufzeiten, Standard-Benachrichtigungskanal, Empfänger, Absenderdaten für das Kündigungsschreiben und Umrechnungskurse. Zugangsdaten und Geheimnisse gehören nicht dazu.
 _Avoid_: Settings, Konfiguration
 
 **Zeitzone**:

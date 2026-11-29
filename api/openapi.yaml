@@ -389,6 +389,7 @@ components:
         - anbieter
         - vertragsbeginn
         - betrag
+        - waehrung
         - zahlungsintervall
         - laufzeitmodell
         - vertragsnummer
@@ -401,6 +402,7 @@ components:
         - kuendigungsstichtag
         - fortschritt
         - monatskosten
+        - monatskostenChf
       properties:
         id:
           type: string
@@ -418,10 +420,13 @@ components:
           type: string
           format: date
         betrag:
-          description: Was der Vertrag pro Zahlungsintervall kostet, in CHF, mit höchstens zwei Nachkommastellen.
+          description: Was der Vertrag pro Zahlungsintervall kostet, in seiner Währung, mit höchstens zwei Nachkommastellen.
           type: number
           exclusiveMinimum: 0
           maximum: 1000000
+        waehrung:
+          description: In Anfragen optional, fehlt sie, gilt CHF.
+          $ref: "#/components/schemas/Waehrung"
         zahlungsintervall:
           $ref: "#/components/schemas/Zahlungsintervall"
         laufzeitmodell:
@@ -481,12 +486,21 @@ components:
           maximum: 1
         monatskosten:
           description: |
-            Der Betrag umgerechnet auf einen Monat, in CHF, auf Rappen gerundet.
+            Der Betrag umgerechnet auf einen Monat, in der Währung des Vertrags, auf zwei Nachkommastellen gerundet.
             Einmalige Zahlungen werden vom Vertragsbeginn bis zum Laufzeitende umgelegt.
             0 bei beendeten Verträgen.
           readOnly: true
           type: number
           minimum: 0
+        monatskostenChf:
+          description: Die Monatskosten mit dem Umrechnungskurs aus den Einstellungen in CHF umgerechnet, für Summen und den Kostenbalken.
+          readOnly: true
+          type: number
+          minimum: 0
+    Waehrung:
+      description: Die Währung, in der ein Vertrag abgerechnet wird.
+      type: string
+      enum: [CHF, EUR, USD]
     Zahlungsintervall:
       description: EINMALIG gibt es nur bei befristeten Verträgen.
       type: string
@@ -618,7 +632,7 @@ components:
     Frist:
       type: object
       additionalProperties: false
-      required: [vertragId, name, art, datum, tage, dringend, verlaengerung]
+      required: [vertragId, name, art, datum, tage, dringend, verlaengerung, waehrung]
       properties:
         vertragId:
           type: string
@@ -643,6 +657,9 @@ components:
           oneOf:
             - type: "null"
             - $ref: "#/components/schemas/Verlaengerung"
+        waehrung:
+          description: Die Währung des Vertrags, in der auch die Kosten der Verlängerung stehen.
+          $ref: "#/components/schemas/Waehrung"
     Verlaengerung:
       type: object
       additionalProperties: false
@@ -653,13 +670,13 @@ components:
           type: string
           format: date
         kosten:
-          description: Monatskosten mal Verlängerungsperiode, in CHF.
+          description: Monatskosten mal Verlängerungsperiode, in der Währung des Vertrags.
           type: number
           minimum: 0
     Ereignis:
       type: object
       additionalProperties: false
-      required: [vertragId, name, art, datum, tage, dringend, betrag]
+      required: [vertragId, name, art, datum, tage, dringend, betrag, waehrung]
       properties:
         vertragId:
           type: string
@@ -682,16 +699,18 @@ components:
           description: Eine Frist innerhalb der Vorlaufzeit. Ein Ereignis, das keine Frist ist, ist nie dringend.
           type: boolean
         betrag:
-          description: Bei NAECHSTE_ZAHLUNG der Betrag, der dann fällig wird, in CHF; sonst null.
+          description: Bei NAECHSTE_ZAHLUNG der Betrag, der dann fällig wird, in der Währung des Vertrags; sonst null.
           oneOf:
             - type: "null"
             - type: number
               minimum: 0
+        waehrung:
+          $ref: "#/components/schemas/Waehrung"
     Kosten:
-      description: Die Kosten aller nicht beendeten Verträge, in CHF.
+      description: Die Kosten aller nicht beendeten Verträge, in CHF. Beträge in EUR und USD sind mit den Umrechnungskursen umgerechnet.
       type: object
       additionalProperties: false
-      required: [monat, jahr, subscriptions, laufzeitvertraege, anzahlAktiv]
+      required: [monat, jahr, subscriptions, laufzeitvertraege, anzahlAktiv, umgerechnet]
       properties:
         monat:
           description: Summe der Monatskosten.
@@ -713,6 +732,18 @@ components:
           description: Wie viele Verträge den Status AKTIV haben.
           type: integer
           minimum: 0
+        umgerechnet:
+          description: Welche Summen eine Fremdwährung enthalten und darum nur ungefähr stimmen. monat gilt auch für jahr.
+          type: object
+          additionalProperties: false
+          required: [monat, subscriptions, laufzeitvertraege]
+          properties:
+            monat:
+              type: boolean
+            subscriptions:
+              type: boolean
+            laufzeitvertraege:
+              type: boolean
     Anmeldung:
       type: object
       additionalProperties: false
@@ -728,7 +759,7 @@ components:
     Einstellungen:
       type: object
       additionalProperties: false
-      required: [zeitzone, versandzeit, vorlaufzeiten, benachrichtigung, absenderdaten]
+      required: [zeitzone, versandzeit, vorlaufzeiten, benachrichtigung, absenderdaten, umrechnungskurse]
       properties:
         zeitzone:
           description: IANA-Zeitzone, bestimmt „heute“. Standard Europe/Zurich.
@@ -743,6 +774,29 @@ components:
           $ref: "#/components/schemas/Benachrichtigungseinstellungen"
         absenderdaten:
           $ref: "#/components/schemas/Absenderdaten"
+        umrechnungskurse:
+          $ref: "#/components/schemas/Umrechnungskurse"
+    Umrechnungskurse:
+      description: Wie viel CHF eine Einheit EUR bzw. USD wert ist. Nur für Summen über mehrere Verträge. Die App holt keine Kurse.
+      type: object
+      additionalProperties: false
+      required: [eurChf, usdChf, stand]
+      properties:
+        eurChf:
+          description: CHF für 1 EUR, höchstens vier Nachkommastellen.
+          type: number
+          exclusiveMinimum: 0
+          maximum: 100
+        usdChf:
+          description: CHF für 1 USD, höchstens vier Nachkommastellen.
+          type: number
+          exclusiveMinimum: 0
+          maximum: 100
+        stand:
+          description: Wann die Kurse zuletzt geändert wurden; setzt der Server, wenn sich ein Kurs ändert.
+          readOnly: true
+          type: string
+          format: date
     Vorlaufzeiten:
       description: Tage vor der Frist, je eine Benachrichtigung. Die längste bestimmt, ab wann eine Frist dringend ist.
       type: object

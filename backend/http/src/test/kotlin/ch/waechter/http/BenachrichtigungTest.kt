@@ -70,6 +70,17 @@ class BenachrichtigungTest {
         }
 
     @Test
+    fun `die Kosten der Verlängerung stehen in der Währung des Vertrags`() =
+        waechterTest(jetzt = Instant.parse("2026-09-13T08:00:00Z")) { // 30 Tage vor dem Kündigungsstichtag
+            perEmail()
+            post("/vertraege", automatischeVerlaengerung(vertragsbeginn = "2026-01-13", betrag = 1250, waehrung = "EUR"))
+
+            benachrichtigungenVersenden()
+
+            assertContains(email.empfangen.single().benachrichtigung.text, "und kostet dann EUR 15'000.00 mehr.")
+        }
+
+    @Test
     fun `jede Benachrichtigung geht genau einmal hinaus, auch wenn der Lauf mehrmals am Tag läuft`() =
         waechterTest(jetzt = Instant.parse("2026-09-13T08:00:00Z")) {
             perEmail()

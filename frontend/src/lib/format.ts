@@ -1,4 +1,4 @@
-import type { Ereignis, Vertrag, Zahlungsintervall } from '@/api/client';
+import type { Ereignis, Vertrag, Waehrung, Zahlungsintervall } from '@/api/client';
 
 /** Bis die Einstellungen geladen sind. */
 export const STANDARD_ZEITZONE = 'Europe/Zurich';
@@ -10,6 +10,20 @@ const chfRundFormat = new Intl.NumberFormat('de-CH', { style: 'currency', curren
 export const chf = (betrag: number) => chfFormat.format(betrag);
 /** „CHF 1'068“ */
 export const chfRund = (betrag: number) => chfRundFormat.format(betrag);
+
+/** Die Währungen, in denen ein Vertrag abgerechnet werden kann; CHF zuerst, weil neue Verträge damit beginnen. */
+export const WAEHRUNGEN: Waehrung[] = ['CHF', 'EUR', 'USD'];
+
+/** Immer mit dem Währungscode („USD 15.90“, nicht „$ 15.90“), im Schweizer Format. */
+const formateJeWaehrung = Object.fromEntries(
+  WAEHRUNGEN.map((w) => [w, new Intl.NumberFormat('de-CH', { style: 'currency', currency: w, currencyDisplay: 'code' })]),
+) as Record<Waehrung, Intl.NumberFormat>;
+/** Ein Betrag in der Währung seines Vertrags: „EUR 15.90“. */
+export const betragMitWaehrung = (betrag: number, waehrung: Waehrung) => formateJeWaehrung[waehrung].format(betrag);
+
+/** Eine Summe in CHF; „≈“ davor, wenn Fremdwährungen darin umgerechnet sind. */
+export const summe = (betrag: number, umgerechnet: boolean, format: (b: number) => string = chf) =>
+  `${umgerechnet ? '≈ ' : ''}${format(betrag)}`;
 
 /** „15.12.2026“ */
 export const datum = (iso: string) => {

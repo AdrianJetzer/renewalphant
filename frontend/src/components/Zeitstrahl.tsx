@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import type { Ereignis } from '@/api/client';
-import { chf, datum, datumKurz, EREIGNIS, initialen, monatKurz } from '@/lib/format';
+import { datum, datumKurz, EREIGNIS, betragMitWaehrung, initialen, monatKurz } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { vertragsfarbe } from '@/lib/vertragsfarbe';
 
@@ -88,7 +88,7 @@ export function Zeitstrahl({ ereignisse, heute }: { ereignisse: Ereignis[]; heut
               {!oben && <Kachel ereignis={e} />}
               <div className="whitespace-nowrap text-center text-[11px] leading-tight">
                 {/* Bei einer Zahlung steht der Betrag statt des Datums; das Datum zeigt die Lage auf der Linie. */}
-                <div className="font-semibold">{istZahlung(e) && e.betrag !== null ? chf(e.betrag) : datumKurz(e.datum)}</div>
+                <div className="font-semibold">{istZahlung(e) && e.betrag !== null ? betragMitWaehrung(e.betrag, e.waehrung) : datumKurz(e.datum)}</div>
                 <div className="text-muted-foreground">{EREIGNIS[e.art]}</div>
               </div>
               {oben && <Kachel ereignis={e} />}

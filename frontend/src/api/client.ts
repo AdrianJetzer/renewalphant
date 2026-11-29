@@ -18,5 +18,8 @@ export type Uebersicht = Schemas['Uebersicht'];
 export type Frist = Schemas['Frist'];
 export type Ereignis = Schemas['Ereignis'];
 export type Kosten = Schemas['Kosten'];
-export type Einstellungen = Schemas['Einstellungen'];
+export type Einstellungen = Readable<Schemas['Einstellungen']>;
+/** Was der Client speichert: ohne den Stand der Kurse, den setzt der Server. */
+export type EinstellungenEingabe = Writable<Schemas['Einstellungen']>;
+export type Waehrung = Schemas['Waehrung'];
 export type Benachrichtigungskanalart = Schemas['Benachrichtigungskanalart'];

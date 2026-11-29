@@ -3,6 +3,7 @@ package ch.waechter.benachrichtigung
 import ch.waechter.fachschicht.Anlass
 import ch.waechter.fachschicht.Benachrichtigungskanalart
 import ch.waechter.fachschicht.FaelligeBenachrichtigung
+import ch.waechter.fachschicht.Waehrung
 import ch.waechter.fachschicht.verlaengerung
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -22,7 +23,7 @@ fun FaelligeBenachrichtigung.alsBenachrichtigung(appUrl: String): Benachrichtigu
     return when (anlass) {
         Anlass.KUENDIGUNGSERINNERUNG -> {
             val folgen = vertrag.verlaengerung(auswertung)
-                ?.let { "Ohne Kündigung verlängert sich der Vertrag bis ${datum(it.bis)} und kostet dann ${franken(it.kosten)} mehr." }
+                ?.let { "Ohne Kündigung verlängert sich der Vertrag bis ${datum(it.bis)} und kostet dann ${betragMitWaehrung(it.kosten, vertrag.waehrung)} mehr." }
             Benachrichtigung(
                 betreff = "Kündigungserinnerung: $name – kündbar bis ${datum(bezugsdatum)}",
                 text = listOfNotNull(
@@ -72,9 +73,9 @@ private val WOCHENTAGE = mapOf(
     DayOfWeek.THURSDAY to "Donnerstag", DayOfWeek.FRIDAY to "Freitag", DayOfWeek.SATURDAY to "Samstag", DayOfWeek.SUNDAY to "Sonntag",
 )
 
-/** „CHF 1'068.00“: Schweizer Format mit Hochkomma als Tausendertrennzeichen. */
-private fun franken(betrag: BigDecimal): String {
+/** „CHF 1'068.00“, „EUR 15.90“: Schweizer Format mit Hochkomma als Tausendertrennzeichen, in der Währung des Vertrags. */
+private fun betragMitWaehrung(betrag: BigDecimal, waehrung: Waehrung): String {
     val text = betrag.setScale(2, RoundingMode.HALF_UP).toPlainString()
     val ganz = text.substringBefore('.').reversed().chunked(3).joinToString("'").reversed()
-    return "CHF $ganz.${text.substringAfter('.')}"
+    return "${waehrung.name} $ganz.${text.substringAfter('.')}"
 }

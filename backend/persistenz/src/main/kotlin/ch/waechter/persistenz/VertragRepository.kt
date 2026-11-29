@@ -6,6 +6,7 @@ import ch.waechter.fachschicht.Kuendigungsadresse
 import ch.waechter.fachschicht.Kuendigungsfrist
 import ch.waechter.fachschicht.Laufzeitmodell
 import ch.waechter.fachschicht.Vertrag
+import ch.waechter.fachschicht.Waehrung
 import ch.waechter.fachschicht.Zahlungsintervall
 import kotlinx.datetime.LocalDate
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -25,7 +26,9 @@ private object VertragTabelle : Table("vertrag") {
     val anbieter = text("anbieter")
     val notiz = text("notiz").nullable()
     val vertragsbeginn = text("vertragsbeginn")
+    /** Hundertstel der Währung des Vertrags (Rappen, Cent). */
     val betragRappen = long("betrag_rappen")
+    val waehrung = text("waehrung")
     val zahlungsintervall = text("zahlungsintervall")
     val laufzeitmodell = text("laufzeitmodell")
     val laufzeitMonate = integer("laufzeit_monate").nullable()
@@ -71,6 +74,7 @@ private fun UpdateBuilder<*>.fakten(v: Vertrag) {
     this[VertragTabelle.notiz] = v.notiz
     this[VertragTabelle.vertragsbeginn] = v.vertragsbeginn.toString()
     this[VertragTabelle.betragRappen] = v.betrag.movePointRight(2).longValueExact()
+    this[VertragTabelle.waehrung] = v.waehrung.name
     this[VertragTabelle.zahlungsintervall] = v.zahlungsintervall.name
     val modell = v.laufzeitmodell
     this[VertragTabelle.laufzeitmodell] = when (modell) {
@@ -101,6 +105,7 @@ private fun ResultRow.zuVertrag() = Vertrag(
     notiz = this[VertragTabelle.notiz],
     vertragsbeginn = LocalDate.parse(this[VertragTabelle.vertragsbeginn]),
     betrag = BigDecimal.valueOf(this[VertragTabelle.betragRappen], 2),
+    waehrung = Waehrung.valueOf(this[VertragTabelle.waehrung]),
     zahlungsintervall = Zahlungsintervall.valueOf(this[VertragTabelle.zahlungsintervall]),
     laufzeitmodell = zuLaufzeitmodell(),
     kuendigung = this[VertragTabelle.kuendigungstermin]?.let { Kuendigung(LocalDate.parse(it)) },

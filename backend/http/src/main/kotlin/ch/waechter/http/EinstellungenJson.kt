@@ -5,10 +5,14 @@ import ch.waechter.fachschicht.Benachrichtigungseinstellungen
 import ch.waechter.fachschicht.Benachrichtigungskanalart
 import ch.waechter.fachschicht.Einstellungen
 import ch.waechter.fachschicht.Empfaenger
+import ch.waechter.fachschicht.Umrechnungskurse
 import ch.waechter.fachschicht.Vorlaufzeiten
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonPrimitive
+import java.math.BigDecimal
 import java.time.ZoneId
 
 /** Die Einstellungen, wie die API sie ausliefert und entgegennimmt. */
@@ -19,6 +23,7 @@ data class EinstellungenJson(
     val vorlaufzeiten: VorlaufzeitenJson = VorlaufzeitenJson(),
     val benachrichtigung: BenachrichtigungJson = BenachrichtigungJson(),
     val absenderdaten: AbsenderdatenJson = AbsenderdatenJson(),
+    val umrechnungskurse: UmrechnungskurseJson = UmrechnungskurseJson(),
 ) {
     companion object {
         fun von(e: Einstellungen) = EinstellungenJson(
@@ -30,6 +35,11 @@ data class EinstellungenJson(
                 empfaenger = EmpfaengerJson(e.benachrichtigung.empfaenger.email, e.benachrichtigung.empfaenger.ntfyTopic),
             ),
             absenderdaten = AbsenderdatenJson(e.absenderdaten.name, e.absenderdaten.anschrift),
+            umrechnungskurse = UmrechnungskurseJson(
+                eurChf = JsonPrimitive(e.umrechnungskurse.eurChf),
+                usdChf = JsonPrimitive(e.umrechnungskurse.usdChf),
+                stand = e.umrechnungskurse.stand,
+            ),
         )
     }
 }
@@ -45,6 +55,12 @@ data class EmpfaengerJson(val email: String? = null, val ntfyTopic: String? = nu
 
 @Serializable
 data class AbsenderdatenJson(val name: String? = null, val anschrift: String? = null)
+
+/** Kurse kommen roh an, damit ein falscher Typ eine Meldung am Feld ergibt; den Stand setzt der Server. */
+@Serializable
+data class UmrechnungskurseJson(val eurChf: JsonPrimitive? = null, val usdChf: JsonPrimitive? = null, val stand: LocalDate? = null)
+
+private val HOECHSTER_KURS = BigDecimal(100)
 
 private val VERSANDZEIT = Regex("^([01][0-9]|2[0-3]):[0-5][0-9]$")
 internal val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
@@ -99,7 +115,22 @@ fun EinstellungenJson.pruefen(): Einstellungspruefung {
         Benachrichtigungskanalart.PUSH, "Für Push-Benachrichtigungen bitte ein ntfy-Topic angeben.",
     )
 
-    if (fehler.isNotEmpty() || zeitzone == null || versandzeit == null) return Einstellungspruefung.Ungueltig(fehler)
+    /** Ein Kurs ist eine Zahl über 0 und höchstens 100, mit höchstens vier Nachkommastellen. */
+    fun kursPruefen(feld: String, wert: JsonPrimitive?): BigDecimal? {
+        val kurs = wert?.takeUnless { it.isString }?.content?.toBigDecimalOrNull()
+        val meldung = when {
+            kurs == null -> "Bitte den Kurs als Zahl angeben, z. B. 0.93."
+            kurs.signum() <= 0 || kurs > HOECHSTER_KURS -> "Der Kurs muss grösser als 0 und höchstens 100 sein."
+            kurs.stripTrailingZeros().scale() > 4 -> "Der Kurs darf höchstens vier Nachkommastellen haben."
+            else -> return kurs
+        }
+        fehler["umrechnungskurse.$feld"] = meldung
+        return null
+    }
+    val eurChf = kursPruefen("eurChf", umrechnungskurse.eurChf)
+    val usdChf = kursPruefen("usdChf", umrechnungskurse.usdChf)
+
+    if (fehler.isNotEmpty() || zeitzone == null || versandzeit == null || eurChf == null || usdChf == null) return Einstellungspruefung.Ungueltig(fehler)
     return Einstellungspruefung.Gueltig(
         Einstellungen(
             zeitzone = zeitzone,
@@ -107,6 +138,8 @@ fun EinstellungenJson.pruefen(): Einstellungspruefung {
             vorlaufzeiten = Vorlaufzeiten(vorlaufzeiten.kuendigungserinnerung, vorlaufzeiten.ablaufbenachrichtigung),
             benachrichtigung = Benachrichtigungseinstellungen(gewaehlt, Empfaenger(email, ntfyTopic)),
             absenderdaten = Absenderdaten(absenderdaten.name.ohneLeerraum(), absenderdaten.anschrift.ohneLeerraum()),
+            // Den Stand setzt der Server beim Speichern (mitStandDerKurse).
+            umrechnungskurse = Umrechnungskurse(eurChf, usdChf),
         ),
     )
 }

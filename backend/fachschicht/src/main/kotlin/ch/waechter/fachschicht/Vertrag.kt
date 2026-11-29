@@ -10,7 +10,7 @@ data class Vertrag(
     val anbieter: String,
     val notiz: String?,
     val vertragsbeginn: LocalDate,
-    /** In CHF, pro Zahlungsintervall. */
+    /** Pro Zahlungsintervall, in [waehrung]. */
     val betrag: BigDecimal,
     val zahlungsintervall: Zahlungsintervall,
     val laufzeitmodell: Laufzeitmodell,
@@ -20,7 +20,11 @@ data class Vertrag(
     /** Unter welcher Nummer der Anbieter den Vertrag führt. */
     val vertragsnummer: String? = null,
     val kuendigungsadresse: Kuendigungsadresse? = null,
+    val waehrung: Waehrung = Waehrung.CHF,
 )
+
+/** Die Währung, in der ein Vertrag abgerechnet wird; sein Betrag steht immer in ihr. */
+enum class Waehrung { CHF, EUR, USD }
 
 /** Wohin die Kündigung beim Anbieter gehen muss: Postanschrift (mehrzeilig) und/oder E-Mail-Adresse, mindestens eins. */
 data class Kuendigungsadresse(val post: String?, val email: String?) {
