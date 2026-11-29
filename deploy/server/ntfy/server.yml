@@ -1,0 +1,16 @@
+# ntfy für die Push-Benachrichtigungen. base-url kommt aus NTFY_BASE_URL (compose.yaml).
+# Zugriffsschutz: Ohne Anmeldung darf niemand lesen oder schreiben. Nutzer und Token legt docs/betrieb.md an.
+listen-http: ":80"
+behind-proxy: true
+
+cache-file: /var/lib/ntfy/cache.db
+cache-duration: "72h"
+auth-file: /var/lib/ntfy/auth.db
+auth-default-access: deny-all
+
+enable-signup: false
+enable-login: true
+
+# Nötig, damit die iOS-App sofort benachrichtigt wird: ntfy.sh leitet nur einen Hinweis über Apples Push-Dienst weiter,
+# nie den Inhalt der Nachricht.
+upstream-base-url: "https://ntfy.sh"

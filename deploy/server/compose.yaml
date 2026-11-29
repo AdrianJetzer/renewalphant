@@ -1,0 +1,68 @@
+# Der Vertrags-Wächter auf dem Server. Die Werte kommen aus .env (Vorlage: env.example), siehe docs/betrieb.md.
+# Die Action kopiert dieses Verzeichnis bei jedem Deploy auf den Server; .env bleibt dort und kommt nie ins Repo.
+name: vertrags-waechter
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN fehlt in .env}
+      NTFY_DOMAIN: ${NTFY_DOMAIN:?NTFY_DOMAIN fehlt in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL fehlt in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-daten:/data
+      - caddy-config:/config
+    depends_on:
+      frontend: { condition: service_healthy }
+      backend: { condition: service_healthy }
+      # Fällt ntfy aus, soll die App trotzdem erreichbar bleiben.
+      ntfy: { condition: service_started }
+
+  frontend:
+    image: ${WAECHTER_REGISTRY:?WAECHTER_REGISTRY fehlt in .env}/vertrags-waechter-frontend:${WAECHTER_TAG:?WAECHTER_TAG fehlt in .env}
+    restart: unless-stopped
+
+  backend:
+    image: ${WAECHTER_REGISTRY}/vertrags-waechter-backend:${WAECHTER_TAG}
+    restart: unless-stopped
+    environment:
+      PASSWORT_HASH: ${PASSWORT_HASH:?PASSWORT_HASH fehlt in .env}
+      APP_URL: https://${APP_DOMAIN}
+      SMTP_HOST: ${SMTP_HOST:-smtp-relay.brevo.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_BENUTZER: ${SMTP_BENUTZER:-}
+      SMTP_PASSWORT: ${SMTP_PASSWORT:-}
+      SMTP_ABSENDER: ${SMTP_ABSENDER:-}
+      # Intern direkt an ntfy, nicht über Caddy und das Internet.
+      NTFY_URL: http://ntfy
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
+    # Ein Verzeichnis auf dem Server statt eines benannten Volumes: Dort holt der Backup-Cronjob die Datenbank ab.
+    # Es muss dem Nutzer 1000 gehören, wie der Prozess im Image (siehe docs/betrieb.md).
+    volumes:
+      - ./daten:/daten
+
+  ntfy:
+    image: binwiederhier/ntfy:v2.37.2
+    command: serve
+    restart: unless-stopped
+    environment:
+      NTFY_BASE_URL: https://${NTFY_DOMAIN}
+    volumes:
+      - ./ntfy/server.yml:/etc/ntfy/server.yml:ro
+      - ntfy-daten:/var/lib/ntfy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1/v1/health | grep -q '\"healthy\":true'"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  caddy-daten:
+  caddy-config:
+  ntfy-daten:

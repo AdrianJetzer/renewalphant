@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+# Jeder Job bekommt nur, was er braucht; images und deploy erweitern das für sich.
+permissions:
+  contents: read
+
 jobs:
   backend:
     name: Backend-Tests und Contract-Tests
@@ -38,3 +42,101 @@ jobs:
       - run: npm run generate
       - run: npm run typecheck
       - run: npm run build
+
+  betrieb:
+    name: Tests der Betriebsskripte
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends sqlite3
+      - run: shellcheck -S warning deploy/server/*.sh deploy/mac/*.sh deploy/test/*.sh
+      - run: deploy/test/betrieb-test.sh
+
+  # Ab hier nur für main: Images bauen, nach GHCR pushen und auf den Server deployen.
+  images:
+    name: Image ${{ matrix.teil }}
+    needs: [backend, frontend, betrieb]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Für einen ARM-Server nativ auf ARM bauen, ohne Emulation.
+    runs-on: ${{ vars.DEPLOY_PLATTFORM == 'linux/arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        teil: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # GHCR verlangt Kleinbuchstaben im Namen.
+      - id: name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/vertrags-waechter-${{ matrix.teil }}" >> "$GITHUB_OUTPUT"
+      # Nur der Commit-SHA als Tag, kein latest: Was auf dem Server läuft, steht in dessen .env.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.teil }}/Dockerfile
+          platforms: ${{ vars.DEPLOY_PLATTFORM || 'linux/amd64' }}
+          push: true
+          tags: ${{ steps.name.outputs.image }}:${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.teil }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.teil }}
+
+  deploy:
+    name: Deploy auf den Server
+    needs: images
+    # Ohne eingerichteten Server (docs/betrieb.md) bleibt es bei den Images.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    # Nie zwei Deploys gleichzeitig; ein laufender wird nicht abgebrochen.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    env:
+      SSH_ZIEL: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+      PFAD: ${{ vars.DEPLOY_PFAD || '/srv/vertrags-waechter' }}
+    steps:
+      - uses: actions/checkout@v7
+      # Läuft ein älterer Push langsamer als ein neuerer, darf er ihn nicht überschreiben.
+      - id: neuester
+        run: |
+          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA" ]; then
+            echo "ja=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$GITHUB_SHA ist nicht mehr der neueste Stand von main, kein Deploy."
+          fi
+      - name: SSH-Schlüssel und Host-Schlüssel des Servers
+        if: steps.neuester.outputs.ja
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          # Nur der hinterlegte Host-Schlüssel gilt; ein anderer Server bricht den Deploy ab.
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host *\n  BatchMode yes\n  StrictHostKeyChecking yes\n' > ~/.ssh/config
+      - name: Konfiguration auf den Server kopieren
+        if: steps.neuester.outputs.ja
+        # .env liegt nur auf dem Server und wird nicht überschrieben.
+        run: tar -C deploy/server -cf - . | ssh "$SSH_ZIEL" "mkdir -p '$PFAD' && tar -C '$PFAD' -xf -"
+      - name: Neuen Stand starten
+        if: steps.neuester.outputs.ja
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Der Token gilt nur, solange dieser Job läuft; danach wieder abmelden.
+          printf '%s' "$GHCR_TOKEN" | ssh "$SSH_ZIEL" "docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin" >/dev/null
+          status=0
+          ssh "$SSH_ZIEL" "'$PFAD/deploy.sh' '$GITHUB_SHA'" || status=$?
+          ssh "$SSH_ZIEL" "docker logout ghcr.io" >/dev/null || true
+          exit "$status"

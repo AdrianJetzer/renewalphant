@@ -5,6 +5,8 @@ plugins {
 
 application {
     mainClass.set("ch.waechter.http.MainKt")
+    // Startskript im Image: `waechter` startet den Server, `waechter setup-totp` richtet das TOTP-Geheimnis ein.
+    applicationName = "waechter"
 }
 
 dependencies {

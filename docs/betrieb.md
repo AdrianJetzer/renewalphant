@@ -1,0 +1,234 @@
+# Betrieb
+
+Wie der Vertrags-Wächter auf dem Server läuft, wie er dort hinkommt und wie die Daten gesichert sind.
+
+```
+Push auf main ──► CI: Tests ──► Images nach GHCR (Tag = Commit-SHA) ──► SSH: deploy.sh <sha>
+
+Server /srv/vertrags-waechter
+  Caddy  :443 ── waechter.example.ch ──► frontend (statisches Bundle)
+                                    └─► /api/* ► backend ── daten/waechter.db (SQLite)
+                ── ntfy.example.ch ─────► ntfy (nur mit Anmeldung)
+  Cron 02:30 ── backup.sh ──► backup/waechter-<Zeitpunkt>.db (die letzten 7)
+
+Mac  launchd stündlich ── backup-abholen.sh ──► ~/Backups/vertrags-waechter (die letzten 30)
+```
+
+Im Repo liegt alles unter `deploy/`. `deploy/server/` kopiert die Action bei jedem Deploy auf den Server. Die `.env` mit den Geheimnissen liegt nur dort.
+
+## Einmalig einrichten
+
+### Server
+
+Ein kleiner Linux-Server (z. B. Debian oder Ubuntu) mit Docker Engine und dem Compose-Plugin, dazu `sqlite3` für das Backup:
+
+```bash
+sudo apt-get install -y sqlite3
+```
+
+Gearbeitet wird als Nutzer `deploy`, der in der Gruppe `docker` ist und die UID 1000 hat (`id -u deploy`). Das Backend läuft im Image als UID 1000. Nur so darf der Backup-Cronjob, der als `deploy` läuft, dieselbe Datenbank lesen. Hat `deploy` eine andere UID, ändere die Zeile `USER` in `backend/Dockerfile`.
+
+```bash
+sudo mkdir -p /srv/vertrags-waechter/daten /srv/vertrags-waechter/backup && sudo chown -R deploy:deploy /srv/vertrags-waechter
+```
+
+Die Ports 80 und 443 (TCP und UDP) müssen offen sein, sonst keine.
+
+### DNS
+
+Zwei A-Einträge (und AAAA-Einträge, falls der Server IPv6 hat) auf die Server-IP:
+
+| Name | Zweck |
+|---|---|
+| `waechter.example.ch` | die App (`APP_DOMAIN`) |
+| `ntfy.example.ch` | ntfy für Push (`NTFY_DOMAIN`) |
+
+Caddy holt die Zertifikate beim ersten Start selbst bei Let's Encrypt. Dafür müssen beide Namen schon auf den Server zeigen.
+
+### E-Mail über Brevo
+
+1. In Brevo unter *Senders, Domains & Dedicated IPs → Domains* die Absenderdomain hinzufügen, z. B. `example.ch`.
+2. Die DNS-Einträge eintragen, die Brevo dort anzeigt, und in Brevo prüfen lassen:
+   - **SPF**: Gibt es auf der Domain schon einen TXT-Eintrag `v=spf1 …`, ergänzt du dort `include:spf.brevo.com`. Ein zweiter SPF-Eintrag ist ungültig.
+   - **DKIM**: Den Eintrag `brevo1._domainkey` (bzw. den, den Brevo anzeigt) genau so übernehmen.
+   - **DMARC**: TXT-Eintrag `_dmarc` mit `v=DMARC1; p=quarantine; rua=mailto:ich@example.ch`. Wer vorsichtig anfangen will, nimmt zuerst `p=none` und wechselt, sobald die Berichte sauber sind.
+   - Den Code für die Bestätigung der Domain (`brevo-code:…`) eintragen, falls Brevo ihn verlangt.
+3. Unter *SMTP & API → SMTP* steht der SMTP-Login (`SMTP_BENUTZER`). Dort legst du auch einen SMTP-Schlüssel an (`SMTP_PASSWORT`).
+4. `SMTP_ABSENDER` ist eine Adresse auf der bestätigten Domain, z. B. `waechter@example.ch`.
+
+Ob es funktioniert, zeigt nach dem ersten Deploy der Knopf „Test-E-Mail senden“ in den Einstellungen.
+
+### `.env` auf dem Server
+
+```bash
+cp /srv/vertrags-waechter/env.example /srv/vertrags-waechter/.env && chmod 600 /srv/vertrags-waechter/.env
+```
+
+`env.example` kommt mit dem ersten Deploy auf den Server. Wer vorher einrichtet, kopiert die Datei aus dem Repo.
+
+| Variable | Inhalt |
+|---|---|
+| `APP_DOMAIN`, `NTFY_DOMAIN` | die beiden Namen aus dem DNS |
+| `ACME_EMAIL` | Adresse für Let's Encrypt (Warnung bei auslaufenden Zertifikaten) |
+| `WAECHTER_REGISTRY` | `ghcr.io/<github-name in kleinbuchstaben>` |
+| `WAECHTER_TAG`, `WAECHTER_TAG_VORHER` | setzt `deploy.sh`, nicht von Hand |
+| `PASSWORT_HASH` | Argon2id-Hash des Passworts, **in einfachen Anführungszeichen** (sonst löst compose die `$` auf) |
+| `SMTP_HOST`, `SMTP_PORT` | `smtp-relay.brevo.com`, `587` |
+| `SMTP_BENUTZER`, `SMTP_PASSWORT`, `SMTP_ABSENDER` | aus Brevo, siehe oben |
+| `NTFY_TOKEN` | Token des ntfy-Nutzers `waechter`, siehe unten |
+
+Den Passwort-Hash erzeugst du z. B. so (das Passwort landet nicht in der Shell-History):
+
+```bash
+read -rs PW && docker run --rm -i python:3.13-slim sh -c 'pip -q install argon2-cffi >/dev/null && python -c "import sys,argon2; print(argon2.PasswordHasher().hash(sys.stdin.read()))"' <<<"$PW"; unset PW
+```
+
+### GitHub
+
+Unter *Settings → Secrets and variables → Actions* im Repo:
+
+| Art | Name | Inhalt |
+|---|---|---|
+| Secret | `DEPLOY_SSH_KEY` | privater Schlüssel, nur für den Deploy |
+| Variable | `DEPLOY_HOST` | Name oder IP des Servers |
+| Variable | `DEPLOY_USER` | `deploy` |
+| Variable | `DEPLOY_KNOWN_HOSTS` | Ausgabe von `ssh-keyscan -t ed25519 <server>`, einmal geprüft |
+| Variable | `DEPLOY_PFAD` | optional, Standard `/srv/vertrags-waechter` |
+| Variable | `DEPLOY_PLATTFORM` | optional, `linux/arm64` für einen ARM-Server (gebaut auf einem ARM-Runner), Standard `linux/amd64` |
+
+Den Schlüssel legst du auf dem Mac an und hinterlegst seinen öffentlichen Teil auf dem Server:
+
+```bash
+ssh-keygen -t ed25519 -N '' -C 'github-deploy vertrags-waechter' -f ~/.ssh/vertrags-waechter-deploy
+```
+
+```bash
+ssh-copy-id -i ~/.ssh/vertrags-waechter-deploy.pub deploy@waechter.example.ch
+```
+
+Danach kommt der Inhalt von `~/.ssh/vertrags-waechter-deploy` ins Secret `DEPLOY_SSH_KEY`. Die Datei löschst du anschliessend auf dem Mac.
+
+Solange `DEPLOY_HOST` fehlt, baut die Action nur die Images und deployt nicht.
+
+Die Images sind privat, wenn das Repo privat ist. Die Action meldet den Server für jeden Deploy mit ihrem kurzlebigen Token bei GHCR an und danach wieder ab. Für einen Rollback liegt das vorherige Image noch lokal auf dem Server.
+
+### Erster Start
+
+Nach dem ersten erfolgreichen Deploy fehlen noch zwei Dinge.
+
+**TOTP einrichten** (ADR-0003). Der Befehl zeigt einen QR-Code für die Authenticator-App:
+
+```bash
+cd /srv/vertrags-waechter && docker compose exec backend waechter setup-totp
+```
+
+Derselbe Befehl richtet ein neues TOTP-Geheimnis ein, wenn das Handy verloren geht. Danach sind alle Sessions beendet.
+
+**ntfy-Zugang.** Das Backend schreibt als `waechter`, das Handy liest als `handy`:
+
+```bash
+cd /srv/vertrags-waechter
+docker compose exec ntfy ntfy user add waechter
+docker compose exec ntfy ntfy access waechter waechter-anna write-only
+docker compose exec ntfy ntfy token add waechter
+docker compose exec ntfy ntfy user add handy
+docker compose exec ntfy ntfy access handy waechter-anna read-only
+```
+
+- Das Topic (hier `waechter-anna`) trägst du in der App unter Einstellungen → Empfänger ein.
+- Der Token kommt als `NTFY_TOKEN` in die `.env`. Danach `docker compose up -d backend`.
+- In der ntfy-App auf dem Handy fügst du den Server `https://ntfy.example.ch` hinzu, meldest dich als `handy` an und abonnierst das Topic.
+
+**Backup-Cronjob** im Crontab von `deploy` (`crontab -e`):
+
+```
+30 2 * * * /srv/vertrags-waechter/backup.sh >>/srv/vertrags-waechter/backup.log 2>&1
+```
+
+## Deploy
+
+Jeder Push auf `main` läuft durch die CI. Sind Backend-Tests, Contract-Tests, Frontend-Build und die Tests der Betriebsskripte grün, geht es so weiter:
+
+1. Die Action baut die Images `vertrags-waechter-backend` und `vertrags-waechter-frontend` und pusht sie mit dem Commit-SHA als Tag nach GHCR. Einen Tag `latest` gibt es nicht.
+2. Sie kopiert `deploy/server/` auf den Server und ruft dort `./deploy.sh <sha>` auf. Das Skript:
+   - führt mit dem neuen Tag `docker compose pull` und `docker compose up -d --wait` aus;
+   - setzt erst danach, wenn alle Healthchecks grün sind, `WAECHTER_TAG` in der `.env` und merkt sich den bisherigen Tag als `WAECHTER_TAG_VORHER`. In der `.env` steht so immer ein Stand, der sauber lief;
+   - räumt alte Images auf, behält aber den aktuellen und den vorherigen Stand.
+
+Migrationen laufen beim Start des Backends (Flyway). Damit ein Rollback möglich bleibt, müssen sie abwärtskompatibel sein: Spalten hinzufügen ist erlaubt, Spalten löschen oder umbenennen erst ein Release später.
+
+Werden die Healthchecks nicht grün, schlägt der Deploy fehl. Die Action ist dann rot und nennt den Befehl für den Rollback. Ist ein Push schon überholt, wenn seine Images fertig sind, deployt die Action ihn nicht mehr. So überschreibt nie ein älterer Stand einen neueren.
+
+## Rollback
+
+Auf dem Server:
+
+```bash
+cd /srv/vertrags-waechter && ./deploy.sh "$(sed -n 's/^WAECHTER_TAG_VORHER=//p' .env)"
+```
+
+Das ist ein normaler Deploy mit dem vorherigen Tag. Danach steht der zurückgerollte Stand in `WAECHTER_TAG_VORHER`, derselbe Befehl springt also wieder vor. Für jeden älteren Stand gibst du dessen Commit-SHA direkt an. Liegt das Image nicht mehr auf dem Server, vorher `docker login ghcr.io` mit einem Token mit `read:packages` ausführen.
+
+Der nächste Push auf `main` deployt wieder automatisch. Einen kaputten Stand behebst du also mit einem Revert auf `main`.
+
+## Backup
+
+**Auf dem Server** legt `backup.sh` jede Nacht mit `sqlite3 .backup` eine konsistente Kopie an, auch während die App läuft. Das Skript prüft die Kopie mit `PRAGMA integrity_check` und legt sie als `backup/waechter-<Zeitpunkt in UTC>.db` ab. Es behält die letzten sieben. Eine Kopie, die gerade entsteht, heisst `.waechter-….db.tmp` und wird nie abgeholt.
+
+**Auf dem Mac** holt `backup-abholen.sh` jede Kopie, die lokal noch fehlt. Es prüft sie und legt sie unter `~/Backups/vertrags-waechter/` ab. Dort bleiben die letzten 30. Der launchd-Job läuft beim Anmelden und danach stündlich. War der Mac ein paar Tage aus, holt der nächste Lauf alle verpassten Kopien, solange sie noch auf dem Server liegen (sieben Nächte).
+
+Einrichten (`__BENUTZER__` ist dein Name auf dem Mac, `deploy@waechter.example.ch` der Server):
+
+```bash
+ssh-keygen -t ed25519 -N '' -C 'backup vertrags-waechter' -f ~/.ssh/vertrags-waechter-backup
+```
+
+```bash
+ssh-copy-id -i ~/.ssh/vertrags-waechter-backup.pub deploy@waechter.example.ch
+```
+
+In `~/.ssh/config`:
+
+```
+Host waechter.example.ch
+  IdentityFile ~/.ssh/vertrags-waechter-backup
+```
+
+Ein einziges `ssh deploy@waechter.example.ch true` bestätigt den Host-Schlüssel. Danach:
+
+```bash
+mkdir -p ~/.local/bin && install -m 755 deploy/mac/backup-abholen.sh ~/.local/bin/vertrags-waechter-backup-abholen
+```
+
+```bash
+sed -e "s/__BENUTZER__/$USER/g" -e 's/__SERVER__/deploy@waechter.example.ch/' deploy/mac/ch.waechter.backup-abholen.plist > ~/Library/LaunchAgents/ch.waechter.backup-abholen.plist
+```
+
+```bash
+launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/ch.waechter.backup-abholen.plist
+```
+
+Das Skript liegt bewusst unter `~/.local/bin` und nicht im Repo unter `~/Documents`: Auf `~/Documents` dürfen launchd-Jobs ohne Freigabe nicht zugreifen. Was der Job tut, steht in `~/Library/Logs/vertrags-waechter-backup.log`. Sofort ausführen:
+
+```bash
+launchctl kickstart "gui/$(id -u)/ch.waechter.backup-abholen"
+```
+
+## Restore
+
+1. Die gewünschte Kopie wählen, z. B. die neueste auf dem Mac: `ls ~/Backups/vertrags-waechter | tail -n 1`.
+2. Auf den Server bringen und dort einsetzen, während das Backend steht:
+
+```bash
+scp ~/Backups/vertrags-waechter/waechter-2026-11-28T023000Z.db deploy@waechter.example.ch:/srv/vertrags-waechter/restore.db
+```
+
+```bash
+cd /srv/vertrags-waechter && docker compose stop backend \
+  && mkdir -p daten/vor-restore && mv daten/waechter.db* daten/vor-restore/ \
+  && sqlite3 restore.db "PRAGMA integrity_check;" | grep -qx ok \
+  && mv restore.db daten/waechter.db \
+  && docker compose start backend
+```
+
+Der bisherige Stand liegt danach unter `daten/vor-restore/`. Ist alles in Ordnung, kannst du ihn löschen. Eine Kopie von einem älteren Stand bringt Flyway beim Start auf den aktuellen Stand der Migrationen. Das TOTP-Geheimnis steckt in der Datenbank und kommt mit zurück. Sessions, die nach dem Backup entstanden sind, gelten nicht mehr.

@@ -1,0 +1,34 @@
+# TLS über Let's Encrypt für App und ntfy. Die Domains kommen aus .env (APP_DOMAIN, NTFY_DOMAIN, ACME_EMAIL).
+{
+	email {$ACME_EMAIL}
+}
+
+(sicher) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		-Server
+	}
+}
+
+{$APP_DOMAIN} {
+	import sicher
+	header {
+		X-Frame-Options "DENY"
+	}
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+	handle {
+		reverse_proxy frontend:80
+	}
+}
+
+{$NTFY_DOMAIN} {
+	import sicher
+	# ntfy hält Verbindungen fürs Abonnieren lange offen (WebSocket, Streams); reverse_proxy kann das von sich aus.
+	reverse_proxy ntfy:80
+}
