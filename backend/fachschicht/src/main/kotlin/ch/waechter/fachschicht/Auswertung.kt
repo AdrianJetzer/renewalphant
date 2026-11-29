@@ -14,6 +14,8 @@ data class Auswertung(
     val status: Status,
     val laufzeitende: LocalDate?,
     val kuendigungsstichtag: LocalDate?,
+    /** Das Laufzeitende, falls der Kündigungsstichtag verstreicht. Nur zusammen mit einem Kündigungsstichtag. */
+    val laufzeitendeNachVerlaengerung: LocalDate?,
     /**
      * Wie viel Zeit bis zum Kündigungsstichtag vergangen ist, gezählt ab dem vorherigen Kündigungsstichtag
      * (in der ersten Periode ab dem Vertragsbeginn). Bei befristeten Verträgen vom Vertragsbeginn bis zum Laufzeitende. 0 bis 1.
@@ -36,6 +38,7 @@ fun Vertrag.auswerten(heute: LocalDate): Auswertung {
         status = status,
         laufzeitende = periode?.laufzeitende,
         kuendigungsstichtag = periode?.kuendigungsstichtag,
+        laufzeitendeNachVerlaengerung = periode?.laufzeitendeNachVerlaengerung,
         // Gekündigt gibt es keinen Kündigungsstichtag mehr; befristet läuft der Fortschritt bis zum Laufzeitende weiter.
         fortschritt = periode?.takeIf { kuendigung == null || laufzeitmodell is Laufzeitmodell.Befristet }
             ?.let { fortschritt(von = it.fortschrittAb, bis = it.kuendigungsstichtag ?: it.laufzeitende, heute = heute) },
@@ -58,12 +61,17 @@ private fun Vertrag.endetAm(periode: Periode?): LocalDate? {
 }
 
 /** Die laufende Periode eines Laufzeitvertrags, und ab wann ihr Fortschritt zählt. Gekündigt ohne Kündigungsstichtag. */
-private data class Periode(val fortschrittAb: LocalDate, val laufzeitende: LocalDate, val kuendigungsstichtag: LocalDate?)
+private data class Periode(
+    val fortschrittAb: LocalDate,
+    val laufzeitende: LocalDate,
+    val kuendigungsstichtag: LocalDate? = null,
+    val laufzeitendeNachVerlaengerung: LocalDate? = null,
+)
 
 private fun Vertrag.aktuellePeriode(heute: LocalDate): Periode? = when (val modell = laufzeitmodell) {
     Laufzeitmodell.JederzeitKuendbar -> null
     is Laufzeitmodell.Befristet ->
-        Periode(vertragsbeginn, vertragsbeginn.plusMonate(modell.laufzeitMonate), kuendigungsstichtag = null)
+        Periode(vertragsbeginn, vertragsbeginn.plusMonate(modell.laufzeitMonate))
     is Laufzeitmodell.AutomatischeVerlaengerung -> {
         // Jedes Laufzeitende wird ab dem Vertragsbeginn gerechnet, damit Monatsenden nicht abdriften.
         fun laufzeitende(verlaengerungen: Int) =
@@ -79,7 +87,11 @@ private fun Vertrag.aktuellePeriode(heute: LocalDate): Periode? = when (val mode
         // Ab dem verpassten Stichtag zählt der Weg zum nächsten. So bleibt die Strecke positiv,
         // auch wenn die Kündigungsfrist länger ist als die Verlängerungsperiode.
         val fortschrittAb = if (verlaengerungen == 0) vertragsbeginn else laufzeitende(verlaengerungen - 1).minus(modell.kuendigungsfrist)
-        Periode(fortschrittAb, ende, ende.minus(modell.kuendigungsfrist).takeIf { termin == null })
+        if (termin != null) {
+            Periode(fortschrittAb, ende)
+        } else {
+            Periode(fortschrittAb, ende, ende.minus(modell.kuendigungsfrist), laufzeitende(verlaengerungen + 1))
+        }
     }
 }
 

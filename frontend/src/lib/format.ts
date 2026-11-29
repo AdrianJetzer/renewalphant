@@ -1,4 +1,4 @@
-import type { Vertrag, Zahlungsintervall } from '@/api/client';
+import type { Ereignis, Vertrag, Zahlungsintervall } from '@/api/client';
 
 const ZEITZONE = 'Europe/Zurich';
 
@@ -22,6 +22,23 @@ export const wochentagLang = (d: Date) =>
 
 /** Heute als ISO-Datum in der Zeitzone der App, z. B. für Formular-Vorgaben. */
 export const heuteIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: ZEITZONE }).format(new Date());
+
+/** „13.10.“ */
+export const datumKurz = (iso: string) => datum(iso).slice(0, 6);
+
+const MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+/** „Okt“ */
+export const monatKurz = (iso: string) => MONATE[Number(iso.slice(5, 7)) - 1]!;
+
+/** „1 Tag“, „16 Tage“ – nur das Wort. */
+export const tageWort = (tage: number) => (tage === 1 ? 'Tag' : 'Tage');
+
+/** Was an einem Ereignis passiert, vor dem Datum zu lesen: „kündbar bis 13.10.2026“. */
+export const EREIGNIS: Record<Ereignis['art'], string> = {
+  KUENDIGUNGSSTICHTAG: 'kündbar bis',
+  LAUFZEITENDE: 'läuft aus',
+  KUENDIGUNGSTERMIN: 'endet',
+};
 
 export const ZAHLUNGSINTERVALL: Record<Zahlungsintervall, string> = {
   MONATLICH: 'monatlich',

@@ -1,29 +1,47 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { archivAbfrage, vertraegeAbfrage } from '@/api/abfragen';
+import { archivAbfrage, uebersichtAbfrage, vertraegeAbfrage } from '@/api/abfragen';
 import { Kopf } from '@/components/Kopf';
+import { Kopfkarte } from '@/components/Kopfkarte';
 import { Kostenleiste } from '@/components/Kostenleiste';
 import { Liste } from '@/components/Liste';
+import { Zeitstrahl } from '@/components/Zeitstrahl';
 import { buttonVariants } from '@/components/ui/button';
+import { heuteIso } from '@/lib/format';
 
+/** Startseite nach Variante G (docs/design/startseite.md): Kopfkarte, Zeitstrahl, dann Kosten und Listen. */
 export function Startseite() {
   const vertraege = useQuery(vertraegeAbfrage);
+  const uebersicht = useQuery(uebersichtAbfrage);
   const archiv = useQuery(archivAbfrage);
   const laufend = vertraege.data ?? [];
   const subscriptions = laufend.filter((v) => v.gruppe === 'SUBSCRIPTION');
   const laufzeitvertraege = laufend.filter((v) => v.gruppe === 'LAUFZEITVERTRAG');
+  const u = uebersicht.data;
 
   return (
     <div className="mx-auto min-h-screen max-w-4xl px-5 pb-36 sm:px-8">
       <Kopf heute={new Date()} />
       <main className="pt-6 sm:pt-10">
-        {vertraege.isError && <p className="text-muted-foreground">Verträge konnten nicht geladen werden.</p>}
+        {vertraege.isError && <p className="text-muted-foreground">{vertraege.error.message}</p>}
+        {uebersicht.isError && <p className="text-muted-foreground">{uebersicht.error.message}</p>}
         {vertraege.data?.length === 0 && <LeererZustand />}
-        {vertraege.data && vertraege.data.length > 0 && (
+        {laufend.length > 0 && (
           <>
-            <Kostenleiste vertraege={vertraege.data} />
-            {subscriptions.length > 0 && <Liste titel="Subscriptions" vertraege={subscriptions} />}
-            {laufzeitvertraege.length > 0 && <Liste titel="Verträge" vertraege={laufzeitvertraege} />}
+            {u && <Kopfkarte fristen={u.fristen} />}
+            {!!u?.ereignisse.length && (
+              <section className="mt-16">
+                <h2 className="font-serif text-[34px] leading-none">Die nächsten 12 Monate</h2>
+                <Zeitstrahl ereignisse={u.ereignisse} heute={heuteIso()} />
+              </section>
+            )}
+            {u && (
+              <div className="mt-16">
+                <Kostenleiste kosten={u.kosten} vertraege={laufend} />
+              </div>
+            )}
+            {subscriptions.length > 0 && <Liste titel="Subscriptions" vertraege={subscriptions} summe={u?.kosten.subscriptions} />}
+            {laufzeitvertraege.length > 0 && <Liste titel="Verträge" vertraege={laufzeitvertraege} summe={u?.kosten.laufzeitvertraege} />}
             <div className="mt-12">
               <Link to="/vertraege/neu" className={buttonVariants({ variant: 'outline' })}>
                 Vertrag erfassen

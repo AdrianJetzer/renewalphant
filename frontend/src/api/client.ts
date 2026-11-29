@@ -14,3 +14,7 @@ export type VertragEingabe = Writable<Schemas['Vertrag']>;
 export type Zahlungsintervall = Schemas['Zahlungsintervall'];
 export type Laufzeitmodell = Writable<Schemas['Laufzeitmodell']>;
 export type Kuendigungsfrist = Schemas['Kuendigungsfrist'];
+export type Uebersicht = Schemas['Uebersicht'];
+export type Frist = Schemas['Frist'];
+export type Ereignis = Schemas['Ereignis'];
+export type Kosten = Schemas['Kosten'];

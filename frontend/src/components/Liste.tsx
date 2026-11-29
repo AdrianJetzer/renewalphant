@@ -3,18 +3,20 @@ import { motion } from 'motion/react';
 import type { Vertrag } from '@/api/client';
 import { sanft } from '@/lib/bewegung';
 import { chf, kurzinfo } from '@/lib/format';
-import { summeMonatskosten } from '@/lib/kosten';
 import { vertragsfarbe } from '@/lib/vertragsfarbe';
 import { Abzeichen } from './Abzeichen';
 import { Monogramm } from './Monogramm';
 
-/** Eine sachliche Liste von Verträgen, Zeilen statt Karten. */
-export function Liste({ titel, vertraege, ohneSumme }: { titel: string; vertraege: Vertrag[]; ohneSumme?: boolean }) {
+/**
+ * Eine sachliche Liste von Verträgen, Zeilen statt Karten.
+ * [summe] sind die Monatskosten der Liste, wie sie das Backend in der Übersicht liefert; ohne sie keine Summe (Archiv).
+ */
+export function Liste({ titel, vertraege, summe }: { titel: string; vertraege: Vertrag[]; summe?: number }) {
   return (
     <section className="mt-16">
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="font-serif text-[34px] leading-none">{titel}</h2>
-        {!ohneSumme && <span className="tabular text-sm text-muted-foreground">{chf(summeMonatskosten(vertraege))} / Monat</span>}
+        {summe !== undefined && <span className="tabular text-sm text-muted-foreground">{chf(summe)} / Monat</span>}
       </div>
       <ul className="mt-5">
         {vertraege.map((v, i) => (

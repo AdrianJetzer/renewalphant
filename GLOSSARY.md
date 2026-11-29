@@ -64,6 +64,21 @@ _Avoid_: Stichtag, Deadline, Kündigungsdatum
 **Fortschritt**:
 Wie viel Zeit bis zum nächsten Kündigungsstichtag schon vergangen ist, gezählt ab dem vorherigen Kündigungsstichtag (in der ersten Periode ab dem Vertragsbeginn). Bei befristeten Verträgen vom Vertragsbeginn bis zum Laufzeitende. Die Startseite zeigt ihn als Linie in der Vertragsfarbe.
 
+**Frist**:
+Ein Tag, bis zu dem der Nutzer handeln oder entscheiden sollte: der Kündigungsstichtag eines Vertrags mit automatischer Verlängerung oder das Laufzeitende eines befristeten Vertrags. Gekündigte Verträge und Subscriptions haben keine.
+_Avoid_: Deadline, Termin
+
+**Dringend**:
+Eine Frist ist dringend, wenn sie innerhalb der Vorlaufzeit liegt. Die Startseite hebt sie violett hervor.
+
+**Ereignis**:
+Ein Tag auf dem Zeitstrahl der Startseite: eine Frist oder der Kündigungstermin eines gekündigten Vertrags. Pro Vertrag zeigt sie nur das nächste, damit monatlich verlängerte Verträge den Zeitstrahl nicht füllen.
+_Avoid_: Termin, Event
+
+**Übersicht**:
+Was die Startseite in einem Aufruf vom Backend bekommt: die anstehenden Fristen, die Ereignisse der nächsten 12 Monate und die Kosten.
+_Avoid_: Dashboard
+
 **Anbieter**:
 Das Unternehmen, mit dem ein Vertrag besteht und bei dem gekündigt wird.
 _Avoid_: Vertragspartner, Provider, Firma

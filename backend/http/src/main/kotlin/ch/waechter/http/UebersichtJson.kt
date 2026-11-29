@@ -1,0 +1,74 @@
+package ch.waechter.http
+
+import ch.waechter.fachschicht.Ereignis
+import ch.waechter.fachschicht.Kosten
+import ch.waechter.fachschicht.Uebersicht
+import ch.waechter.fachschicht.Verlaengerung
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
+import java.math.BigDecimal
+
+/** Die Übersicht, wie sie die Startseite bekommt. */
+@Serializable
+data class UebersichtAntwort(
+    val fristen: List<FristAntwort>,
+    val ereignisse: List<EreignisAntwort>,
+    val kosten: KostenAntwort,
+) {
+    companion object {
+        fun von(u: Uebersicht) = UebersichtAntwort(
+            fristen = u.fristen.map(FristAntwort::von),
+            ereignisse = u.ereignisse.map(EreignisAntwort::von),
+            kosten = KostenAntwort.von(u.kosten),
+        )
+    }
+}
+
+@Serializable
+data class FristAntwort(
+    val vertragId: String,
+    val name: String,
+    val art: Ereignis.Art,
+    val datum: LocalDate,
+    val tage: Int,
+    val dringend: Boolean,
+    val verlaengerung: VerlaengerungAntwort?,
+) {
+    companion object {
+        fun von(e: Ereignis) = FristAntwort(e.vertrag.id, e.vertrag.name, e.art, e.datum, e.tage, e.dringend, e.verlaengerung?.let(VerlaengerungAntwort::von))
+    }
+}
+
+@Serializable
+data class VerlaengerungAntwort(val bis: LocalDate, @Serializable(with = FrankenSerializer::class) val kosten: BigDecimal) {
+    companion object {
+        fun von(v: Verlaengerung) = VerlaengerungAntwort(v.bis, v.kosten)
+    }
+}
+
+@Serializable
+data class EreignisAntwort(
+    val vertragId: String,
+    val name: String,
+    val art: Ereignis.Art,
+    val datum: LocalDate,
+    val tage: Int,
+    val dringend: Boolean,
+) {
+    companion object {
+        fun von(e: Ereignis) = EreignisAntwort(e.vertrag.id, e.vertrag.name, e.art, e.datum, e.tage, e.dringend)
+    }
+}
+
+@Serializable
+data class KostenAntwort(
+    @Serializable(with = FrankenSerializer::class) val monat: BigDecimal,
+    @Serializable(with = FrankenSerializer::class) val jahr: BigDecimal,
+    @Serializable(with = FrankenSerializer::class) val subscriptions: BigDecimal,
+    @Serializable(with = FrankenSerializer::class) val laufzeitvertraege: BigDecimal,
+    val anzahlAktiv: Int,
+) {
+    companion object {
+        fun von(k: Kosten) = KostenAntwort(k.monat, k.jahr, k.subscriptions, k.laufzeitvertraege, k.anzahlAktiv)
+    }
+}

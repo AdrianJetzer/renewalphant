@@ -15,7 +15,7 @@ export function Archiv() {
       </Link>
       {archiv.isError && <p className="mt-8 text-muted-foreground">{archiv.error.message}</p>}
       {archiv.data?.length === 0 && <p className="mt-8 text-muted-foreground">Noch keine beendeten Verträge.</p>}
-      {!!archiv.data?.length && <Liste titel="Archiv" vertraege={archiv.data} ohneSumme />}
+      {!!archiv.data?.length && <Liste titel="Archiv" vertraege={archiv.data} />}
     </div>
   );
 }

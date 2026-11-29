@@ -1,14 +1,12 @@
 import { motion } from 'motion/react';
-import type { Vertrag } from '@/api/client';
+import type { Kosten, Vertrag } from '@/api/client';
 import { chf, chfRund } from '@/lib/format';
-import { kosten } from '@/lib/kosten';
 import { sanft } from '@/lib/bewegung';
 import { vertragsfarbe } from '@/lib/vertragsfarbe';
 
-/** Monats- und Jahreskosten, Anzahl aktiver Verträge und ein Kostenbalken pro Vertrag. */
-export function Kostenleiste({ vertraege }: { vertraege: Vertrag[] }) {
-  const k = kosten(vertraege);
-  const balken = [...k.mitKosten].sort((a, b) => b.monatskosten - a.monatskosten);
+/** Monats- und Jahreskosten und Anzahl aktiver Verträge aus der Übersicht, dazu ein Kostenbalken pro laufendem Vertrag. */
+export function Kostenleiste({ kosten: k, vertraege }: { kosten: Kosten; vertraege: Vertrag[] }) {
+  const balken = vertraege.filter((v) => v.monatskosten > 0).sort((a, b) => b.monatskosten - a.monatskosten);
 
   return (
     <section aria-label="Kosten">

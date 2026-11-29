@@ -7,6 +7,7 @@ import ch.waechter.fachschicht.Vertrag
 import ch.waechter.fachschicht.auswerten
 import ch.waechter.fachschicht.kuendigungsterminVerstoss
 import ch.waechter.fachschicht.kuendigungsterminVorschlag
+import ch.waechter.fachschicht.uebersicht
 import ch.waechter.fachschicht.vertragsbeginnVerstoss
 import ch.waechter.persistenz.Datenbank
 import io.ktor.http.HttpHeaders
@@ -53,6 +54,9 @@ fun Application.vertragsWaechter(abhaengigkeiten: Abhaengigkeiten) {
     install(ContentNegotiation) { json() }
 
     routing {
+        get("/api/uebersicht") {
+            call.respond(UebersichtAntwort.von(uebersicht(vertraege.alle(), heute())))
+        }
         route("/api/vertraege") {
             get {
                 val filter = call.request.queryParameters.getAll("status")

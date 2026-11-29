@@ -21,6 +21,16 @@ export const archivAbfrage = queryOptions({
   },
 });
 
+/** Was die Startseite braucht: Fristen, Ereignisse der nächsten 12 Monate und Kosten. Liegt unter „vertraege“, damit Änderungen sie mit auffrischen. */
+export const uebersichtAbfrage = queryOptions({
+  queryKey: ['vertraege', 'uebersicht'],
+  queryFn: async () => {
+    const { data, error } = await api.GET('/uebersicht');
+    if (error || !data) throw new Error('Die Übersicht konnte nicht geladen werden.');
+    return data;
+  },
+});
+
 export const vertragAbfrage = (id: string) =>
   queryOptions({
     queryKey: ['vertraege', 'einzeln', id],

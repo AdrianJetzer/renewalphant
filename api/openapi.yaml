@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Vertrags-Wächter
-  version: 0.4.0
+  version: 0.5.0
   description: |
     API-Vertrag zwischen Backend und Frontend des Vertrags-Wächters.
     Diese Datei ist handgeschrieben und das Original (ADR-0001).
@@ -157,6 +157,20 @@ paths:
           $ref: "#/components/responses/NichtGefunden"
         "409":
           $ref: "#/components/responses/FalscherStatus"
+  /uebersicht:
+    get:
+      operationId: uebersichtLesen
+      summary: Was die Startseite braucht, in einem Aufruf
+      description: |
+        Die anstehenden Fristen, die Ereignisse der nächsten 12 Monate und die Kosten.
+        Beendete Verträge kommen nicht vor. Die Vorlaufzeit beträgt vorerst fest 30 Tage.
+      responses:
+        "200":
+          description: Die Übersicht für heute.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Uebersicht"
 components:
   responses:
     FalscherStatus:
@@ -364,6 +378,111 @@ components:
     Status:
       type: string
       enum: [AKTIV, GEKUENDIGT, BEENDET]
+    Uebersicht:
+      type: object
+      additionalProperties: false
+      required: [fristen, ereignisse, kosten]
+      properties:
+        fristen:
+          description: Pro Vertrag die nächste Frist ab heute, die nächste zuerst.
+          type: array
+          items:
+            $ref: "#/components/schemas/Frist"
+        ereignisse:
+          description: Pro Vertrag das nächste Ereignis (Frist oder Kündigungstermin), sofern es in den nächsten 12 Monaten liegt, das nächste zuerst.
+          type: array
+          items:
+            $ref: "#/components/schemas/Ereignis"
+        kosten:
+          $ref: "#/components/schemas/Kosten"
+    Frist:
+      type: object
+      additionalProperties: false
+      required: [vertragId, name, art, datum, tage, dringend, verlaengerung]
+      properties:
+        vertragId:
+          type: string
+        name:
+          type: string
+        art:
+          description: Kündigungsstichtag bei automatischer Verlängerung, Laufzeitende bei befristeten Verträgen.
+          type: string
+          enum: [KUENDIGUNGSSTICHTAG, LAUFZEITENDE]
+        datum:
+          type: string
+          format: date
+        tage:
+          description: Tage von heute bis zur Frist, 0 am Tag selbst.
+          type: integer
+          minimum: 0
+        dringend:
+          description: Die Frist liegt innerhalb der Vorlaufzeit.
+          type: boolean
+        verlaengerung:
+          description: Was passiert, wenn der Kündigungsstichtag verstreicht. Null bei befristeten Verträgen.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Verlaengerung"
+    Verlaengerung:
+      type: object
+      additionalProperties: false
+      required: [bis, kosten]
+      properties:
+        bis:
+          description: Das Laufzeitende nach der Verlängerung.
+          type: string
+          format: date
+        kosten:
+          description: Monatskosten mal Verlängerungsperiode, in CHF.
+          type: number
+          minimum: 0
+    Ereignis:
+      type: object
+      additionalProperties: false
+      required: [vertragId, name, art, datum, tage, dringend]
+      properties:
+        vertragId:
+          type: string
+        name:
+          type: string
+        art:
+          type: string
+          enum: [KUENDIGUNGSSTICHTAG, LAUFZEITENDE, KUENDIGUNGSTERMIN]
+        datum:
+          type: string
+          format: date
+        tage:
+          type: integer
+          minimum: 0
+        dringend:
+          description: Eine Frist innerhalb der Vorlaufzeit. Ein Kündigungstermin ist nie dringend.
+          type: boolean
+    Kosten:
+      description: Die Kosten aller nicht beendeten Verträge, in CHF.
+      type: object
+      additionalProperties: false
+      required: [monat, jahr, subscriptions, laufzeitvertraege, anzahlAktiv]
+      properties:
+        monat:
+          description: Summe der Monatskosten.
+          type: number
+          minimum: 0
+        jahr:
+          description: Monat mal 12.
+          type: number
+          minimum: 0
+        subscriptions:
+          description: Monatskosten der Subscriptions.
+          type: number
+          minimum: 0
+        laufzeitvertraege:
+          description: Monatskosten der Laufzeitverträge.
+          type: number
+          minimum: 0
+        anzahlAktiv:
+          description: Wie viele Verträge den Status AKTIV haben.
+          type: integer
+          minimum: 0
     Fehler:
       type: object
       additionalProperties: false
