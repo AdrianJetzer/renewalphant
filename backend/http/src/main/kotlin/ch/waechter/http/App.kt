@@ -1,7 +1,10 @@
 package ch.waechter.http
 
 import ch.waechter.benachrichtigung.Benachrichtigungskanaele
+import ch.waechter.benachrichtigung.testBenachrichtigung
+import ch.waechter.fachschicht.Benachrichtigungskanalart
 import ch.waechter.fachschicht.Einstellungen
+import kotlinx.coroutines.CancellationException
 import ch.waechter.fachschicht.Kuendigung
 import ch.waechter.fachschicht.Status
 import ch.waechter.fachschicht.Vertrag
@@ -47,15 +50,21 @@ class Abhaengigkeiten(
     val benachrichtigungskanaele: Benachrichtigungskanaele,
     /** Argon2id-Hash des Passworts im PHC-Format, aus der Umgebungsvariable PASSWORT_HASH (ADR-0003). */
     val passwortHash: String,
+    /** Wo die App erreichbar ist, für Links in Benachrichtigungen, z. B. https://waechter.example.ch. */
+    val appUrl: String,
+    /** Im Test aus: Dort stösst der Test den Benachrichtigungslauf selbst an. */
+    val zeitplanStarten: Boolean = true,
 )
 
 private val eingabeJson = Json { ignoreUnknownKeys = true }
 
-fun Application.vertragsWaechter(abhaengigkeiten: Abhaengigkeiten) {
+fun Application.vertragsWaechter(abhaengigkeiten: Abhaengigkeiten): Benachrichtigungslauf {
     val datenbank = Datenbank(abhaengigkeiten.datenbankpfad)
     val vertraege = datenbank.vertraege
     val zugang = Zugang(abhaengigkeiten.uhr, abhaengigkeiten.passwortHash, datenbank.zugang)
     val einstellungen = datenbank.einstellungen
+    val lauf = Benachrichtigungslauf(abhaengigkeiten.uhr, datenbank, abhaengigkeiten.benachrichtigungskanaele, abhaengigkeiten.appUrl)
+    if (abhaengigkeiten.zeitplanStarten) lauf.zeitplanStarten(this)
     /** „Heute“ in der Zeitzone aus den Einstellungen. */
     fun heute(e: Einstellungen): LocalDate = abhaengigkeiten.uhr.now().toLocalDateTime(e.zeitzone).date
     fun heute(): LocalDate = heute(einstellungen.lesen())
@@ -93,12 +102,29 @@ fun Application.vertragsWaechter(abhaengigkeiten: Abhaengigkeiten) {
                 }
                 route("/einstellungen") {
                     get { call.respond(EinstellungenJson.von(einstellungen.lesen())) }
+                    post("/test-benachrichtigung") {
+                        val empfaenger = einstellungen.lesen().benachrichtigung.empfaenger
+                        if (empfaenger.email == null) {
+                            return@post call.respond(HttpStatusCode.UnprocessableEntity, Fehler("Bitte zuerst eine E-Mail-Adresse in den Einstellungen speichern."))
+                        }
+                        try {
+                            abhaengigkeiten.benachrichtigungskanaele.fuer(Benachrichtigungskanalart.EMAIL)
+                                .senden(testBenachrichtigung(abhaengigkeiten.appUrl), empfaenger)
+                        } catch (e: Exception) {
+                            if (e is CancellationException) throw e
+                            val grund = e.message ?: e::class.simpleName
+                            return@post call.respond(HttpStatusCode.BadGateway, Fehler("Die E-Mail liess sich nicht verschicken: $grund"))
+                        }
+                        call.respond(HttpStatusCode.NoContent)
+                    }
                     put {
                         val eingabe = call.eingabeLesen<EinstellungenJson>() ?: return@put
                         when (val ergebnis = eingabe.pruefen()) {
                             is Einstellungspruefung.Ungueltig -> call.ungueltig(ergebnis.fehler)
                             is Einstellungspruefung.Gueltig -> {
                                 einstellungen.speichern(ergebnis.einstellungen)
+                                // Eine längere Vorlaufzeit oder eine andere Versandzeit soll sofort wirken, nicht erst morgen.
+                                lauf.anstossen()
                                 call.respond(EinstellungenJson.von(ergebnis.einstellungen))
                             }
                         }
@@ -108,6 +134,7 @@ fun Application.vertragsWaechter(abhaengigkeiten: Abhaengigkeiten) {
             }
         }
     }
+    return lauf
 }
 
 private fun Route.vertragsRouten(vertraege: VertragRepository, heute: () -> LocalDate) {

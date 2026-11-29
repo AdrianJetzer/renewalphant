@@ -60,18 +60,17 @@ private fun Vertrag.ereignis(a: Auswertung, heute: LocalDate, vorlaufzeiten: Vor
     val modell = laufzeitmodell
     return when {
         kuendigung != null -> ereignis(Ereignis.Art.KUENDIGUNGSTERMIN, kuendigung.kuendigungstermin)
-        modell is Laufzeitmodell.AutomatischeVerlaengerung && a.kuendigungsstichtag != null && a.laufzeitendeNachVerlaengerung != null ->
-            ereignis(
-                Ereignis.Art.KUENDIGUNGSSTICHTAG,
-                a.kuendigungsstichtag,
-                Verlaengerung(
-                    bis = a.laufzeitendeNachVerlaengerung,
-                    kosten = a.monatskosten.multiply(modell.verlaengerungsperiodeMonate.toBigDecimal()),
-                ),
-            )
+        a.kuendigungsstichtag != null -> ereignis(Ereignis.Art.KUENDIGUNGSSTICHTAG, a.kuendigungsstichtag, verlaengerung(a))
         modell is Laufzeitmodell.Befristet && a.laufzeitende != null -> ereignis(Ereignis.Art.LAUFZEITENDE, a.laufzeitende)
         else -> null
     }
+}
+
+/** Was passiert, wenn der Kündigungsstichtag verstreicht: Nur bei automatischer Verlängerung ohne Kündigung. */
+fun Vertrag.verlaengerung(a: Auswertung): Verlaengerung? {
+    val modell = laufzeitmodell as? Laufzeitmodell.AutomatischeVerlaengerung ?: return null
+    val bis = a.laufzeitendeNachVerlaengerung ?: return null
+    return Verlaengerung(bis, kosten = a.monatskosten.multiply(modell.verlaengerungsperiodeMonate.toBigDecimal()))
 }
 
 private fun kosten(nichtBeendet: List<Auswertung>): Kosten {

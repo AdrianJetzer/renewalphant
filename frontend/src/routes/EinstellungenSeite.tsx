@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { Eingabefehler, einstellungenAbfrage, einstellungenSpeichern } from '@/api/abfragen';
+import { Eingabefehler, einstellungenAbfrage, einstellungenSpeichern, testBenachrichtigungSenden } from '@/api/abfragen';
 import type { Einstellungen } from '@/api/client';
 import { Feld, Meldung } from '@/components/Feld';
 import { Kopf } from '@/components/Kopf';
@@ -156,6 +156,7 @@ function Formular({ gespeichert }: { gespeichert: Einstellungen }) {
         <Feld id="email" label="E-Mail-Adresse" optional={!gewaehlt('EMAIL')} fehler={fehler['benachrichtigung.empfaenger.email']}>
           <Input id="email" type="email" autoComplete="email" value={werte.email} onChange={setzen('email')} aria-invalid={!!fehler['benachrichtigung.empfaenger.email']} />
         </Feld>
+        <TestBenachrichtigung gespeicherteAdresse={gespeichert.benachrichtigung.empfaenger.email} geaendert={werte.email.trim() !== (gespeichert.benachrichtigung.empfaenger.email ?? '')} />
         <Feld
           id="ntfyTopic"
           label="ntfy-Topic"
@@ -233,6 +234,26 @@ function Formular({ gespeichert }: { gespeichert: Einstellungen }) {
         {speichern.isError && <p className="text-sm text-destructive">{speichern.error.message}</p>}
       </div>
     </form>
+  );
+}
+
+/** Prüft den E-Mail-Versand mit der gespeicherten Adresse, nicht mit der gerade getippten. */
+function TestBenachrichtigung({ gespeicherteAdresse, geaendert }: { gespeicherteAdresse: string | null; geaendert: boolean }) {
+  const senden = useMutation({ mutationFn: testBenachrichtigungSenden });
+  const hinweis = !gespeicherteAdresse
+    ? 'Erst eine E-Mail-Adresse speichern, dann lässt sich der Versand testen.'
+    : geaendert
+      ? `Geht an die gespeicherte Adresse ${gespeicherteAdresse}. Erst speichern, um die neue zu testen.`
+      : `Geht an ${gespeicherteAdresse}.`;
+  return (
+    <div className="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <Button type="button" variant="outline" size="sm" disabled={!gespeicherteAdresse || senden.isPending} onClick={() => senden.mutate()}>
+        {senden.isPending ? 'Wird gesendet …' : 'Test-E-Mail senden'}
+      </Button>
+      <p role="status" className={cn('text-[13px]', senden.isError ? 'text-destructive' : 'text-muted-foreground')}>
+        {senden.isError ? senden.error.message : senden.isSuccess ? 'Verschickt. Schau in dein Postfach.' : hinweis}
+      </p>
+    </div>
   );
 }
 

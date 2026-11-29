@@ -19,6 +19,7 @@ dependencies {
     implementation(libs.logback.classic)
     implementation(libs.password4j)
     implementation(libs.qrcodegen)
+    implementation(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.oai.validator)

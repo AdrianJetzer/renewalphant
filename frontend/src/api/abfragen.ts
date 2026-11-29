@@ -101,3 +101,10 @@ export async function einstellungenSpeichern(einstellungen: Einstellungen) {
   if (error && 'fehler' in error) throw new Eingabefehler(error.fehler);
   throw new Error(error && 'meldung' in error ? error.meldung : `Speichern fehlgeschlagen (${response.status}).`);
 }
+
+/** Schickt die Test-Benachrichtigung per E-Mail an die gespeicherte Adresse. */
+export async function testBenachrichtigungSenden() {
+  const { error, response } = await api.POST('/einstellungen/test-benachrichtigung');
+  if (response.ok) return;
+  throw new Error(error && 'meldung' in error ? error.meldung : `Senden fehlgeschlagen (${response.status}).`);
+}

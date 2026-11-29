@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Vertrags-Wächter
-  version: 0.7.0
+  version: 0.8.0
   description: |
     API-Vertrag zwischen Backend und Frontend des Vertrags-Wächters.
     Diese Datei ist handgeschrieben und das Original (ADR-0001).
@@ -223,6 +223,28 @@ paths:
           $ref: "#/components/responses/UnlesbareAnfrage"
         "422":
           $ref: "#/components/responses/UngueltigeEingabe"
+  /einstellungen/test-benachrichtigung:
+    post:
+      operationId: testBenachrichtigungSenden
+      summary: Eine Test-E-Mail an die eingestellte Adresse senden
+      description: Prüft die Anbindung des E-Mail-Versands. Wird nicht im Benachrichtigungsprotokoll vermerkt.
+      responses:
+        "401":
+          $ref: "#/components/responses/NichtAngemeldet"
+        "204":
+          description: Verschickt.
+        "422":
+          description: Es ist keine E-Mail-Adresse eingestellt.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "502":
+          description: Der Versand ist gescheitert, z. B. weil der Mailserver nicht erreichbar ist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
   /session:
     post:
       operationId: anmelden

@@ -3,6 +3,7 @@ package ch.waechter.http
 import ch.waechter.benachrichtigung.Benachrichtigung
 import ch.waechter.benachrichtigung.Benachrichtigungskanaele
 import ch.waechter.benachrichtigung.Benachrichtigungskanal
+import ch.waechter.fachschicht.Empfaenger
 import com.atlassian.oai.validator.OpenApiInteractionValidator
 import com.atlassian.oai.validator.report.LevelResolver
 import com.atlassian.oai.validator.report.ValidationReport
@@ -43,11 +44,16 @@ class StellbareUhr(var jetzt: Instant) : Clock {
     }
 }
 
-/** Ein Benachrichtigungskanal, der nur aufzeichnet, was er verschicken soll. */
+/** Ein Benachrichtigungskanal, der nur aufzeichnet, was er verschicken soll. Mit [fehlschlagen] scheitert jeder Versand. */
 class AufzeichnenderBenachrichtigungskanal : Benachrichtigungskanal {
-    val empfangen = mutableListOf<Benachrichtigung>()
-    override suspend fun senden(benachrichtigung: Benachrichtigung) {
-        empfangen += benachrichtigung
+    data class Versand(val benachrichtigung: Benachrichtigung, val empfaenger: Empfaenger)
+
+    val empfangen = mutableListOf<Versand>()
+    var fehlschlagen = false
+
+    override suspend fun senden(benachrichtigung: Benachrichtigung, empfaenger: Empfaenger) {
+        if (fehlschlagen) error("Testfehler")
+        empfangen += Versand(benachrichtigung, empfaenger)
     }
 }
 
@@ -63,7 +69,11 @@ class WaechterTest(
     private val client: HttpClient,
     private val datenbankpfad: java.nio.file.Path,
     var totpGeheimnis: String,
+    private val lauf: Benachrichtigungslauf,
 ) {
+    /** Stösst den täglichen Benachrichtigungslauf an, wie es der Zeitplan beim Start und zur Versandzeit tut. */
+    suspend fun benachrichtigungenVersenden() = lauf.versenden()
+
     /** Der Wert des Session-Cookies, wie ihn ein Browser speichern und mitschicken würde. */
     var session: String? = null
 
@@ -157,18 +167,22 @@ fun waechterTest(
         val push = AufzeichnenderBenachrichtigungskanal()
         val datenbankpfad = verzeichnis.resolve("waechter.db")
         val totpGeheimnis = totpEinrichten(datenbankpfad)
+        lateinit var lauf: Benachrichtigungslauf
         testApplication {
             application {
-                vertragsWaechter(
+                lauf = vertragsWaechter(
                     Abhaengigkeiten(
                         uhr = uhr,
                         datenbankpfad = datenbankpfad,
                         benachrichtigungskanaele = Benachrichtigungskanaele(email = email, push = push),
                         passwortHash = testPasswortHash,
+                        appUrl = "https://waechter.test",
+                        zeitplanStarten = false,
                     ),
                 )
             }
-            val test = WaechterTest(uhr, email, push, client, datenbankpfad, totpGeheimnis)
+            startApplication()
+            val test = WaechterTest(uhr, email, push, client, datenbankpfad, totpGeheimnis, lauf)
             if (angemeldet) {
                 val antwort = test.anmelden()
                 check(antwort.status == HttpStatusCode.NoContent) { "Anmeldung im Testaufbau fehlgeschlagen: ${antwort.status} ${antwort.text}" }

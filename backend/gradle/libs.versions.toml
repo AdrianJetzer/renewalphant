@@ -9,6 +9,7 @@ logback = "1.6.8"
 oai-validator = "3.0.0"
 password4j = "1.8.4"
 qrcodegen = "1.8.0"
+angus-mail = "2.0.5"
 
 [libraries]
 ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
@@ -24,6 +25,8 @@ kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 password4j = { module = "com.password4j:password4j", version.ref = "password4j" }
 qrcodegen = { module = "io.nayuki:qrcodegen", version.ref = "qrcodegen" }
+angus-mail = { module = "org.eclipse.angus:angus-mail", version.ref = "angus-mail" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version = "1.11.0" }
 oai-validator = { module = "com.atlassian.oai:swagger-request-validator-core", version.ref = "oai-validator" }
 
 [plugins]

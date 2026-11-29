@@ -131,6 +131,27 @@ _Avoid_: Reminder, Fristwarnung
 Ein Hinweis an den Nutzer vor dem Laufzeitende eines befristeten Vertrags. Eine Frist gibt es dabei nicht. Er soll den Nutzer nur entscheiden lassen, ob er neu abschließt.
 _Avoid_: Ablaufwarnung, Kündigungserinnerung (für befristete Verträge)
 
+**Anlass**:
+Wozu eine Benachrichtigung verschickt wird: Kündigungserinnerung oder Ablaufbenachrichtigung.
+_Avoid_: Typ, Grund
+
+**Bezugsdatum**:
+Der Tag, auf den sich eine Benachrichtigung bezieht: der Kündigungsstichtag bei der Kündigungserinnerung, das Laufzeitende bei der Ablaufbenachrichtigung. Nach einer Verlängerung gibt es ein neues Bezugsdatum und damit neue Benachrichtigungen.
+
+**Fällig**:
+Eine Benachrichtigung ist fällig, wenn der Vertrag aktiv ist, heute zwischen Bezugsdatum minus Vorlaufzeit und dem Bezugsdatum liegt und sie noch nicht im Benachrichtigungsprotokoll steht. Was ein Ausfall verpasst hat, holt der nächste Lauf so nach.
+
+**Benachrichtigungsprotokoll**:
+Die Liste der verschickten Benachrichtigungen, je Vertrag, Anlass, Bezugsdatum, Vorlaufzeit und Benachrichtigungskanal. Was darin steht, geht nie ein zweites Mal hinaus; was beim Versand scheiterte, steht nicht darin und wird erneut versucht.
+_Avoid_: Log, Versandliste
+
+**Benachrichtigungslauf**:
+Der tägliche Durchgang, der alle fälligen Benachrichtigungen verschickt und im Benachrichtigungsprotokoll vermerkt. Er läuft beim Start des Servers, zur Versandzeit und nach dem Speichern der Einstellungen.
+_Avoid_: Job, Cronjob
+
+**Test-Benachrichtigung**:
+Eine Benachrichtigung, die der Nutzer in den Einstellungen auslöst, um den Versand zu prüfen. Sie bezieht sich auf keinen Vertrag und kommt nicht ins Benachrichtigungsprotokoll.
+
 **Benachrichtigungskanal**:
 Der Weg, auf dem eine Benachrichtigung den Nutzer erreicht: E-Mail oder Push. Für alle Verträge gilt eine Standardauswahl (E-Mail), die sich pro Vertrag überschreiben lässt.
 _Avoid_: Kanal (ohne Zusatz), Notification-Channel

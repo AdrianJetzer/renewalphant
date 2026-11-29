@@ -1,18 +1,26 @@
 package ch.waechter.benachrichtigung
 
+import ch.waechter.fachschicht.Benachrichtigungskanalart
+import ch.waechter.fachschicht.Empfaenger
+
 /** Was den Nutzer über einen Benachrichtigungskanal erreicht. */
 data class Benachrichtigung(
     val betreff: String,
     val text: String,
 )
 
-/** Ein Weg, auf dem eine Benachrichtigung den Nutzer erreicht: E-Mail oder Push. */
+/** Ein Weg, auf dem eine Benachrichtigung den Nutzer erreicht: E-Mail oder Push. Wirft, wenn der Versand scheitert. */
 interface Benachrichtigungskanal {
-    suspend fun senden(benachrichtigung: Benachrichtigung)
+    suspend fun senden(benachrichtigung: Benachrichtigung, empfaenger: Empfaenger)
 }
 
 /** Die beiden Benachrichtigungskanäle der App, beim Start hineingegeben. */
 class Benachrichtigungskanaele(
     val email: Benachrichtigungskanal,
     val push: Benachrichtigungskanal,
-)
+) {
+    fun fuer(art: Benachrichtigungskanalart): Benachrichtigungskanal = when (art) {
+        Benachrichtigungskanalart.EMAIL -> email
+        Benachrichtigungskanalart.PUSH -> push
+    }
+}

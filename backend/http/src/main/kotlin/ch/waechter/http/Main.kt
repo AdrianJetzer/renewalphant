@@ -3,6 +3,9 @@ package ch.waechter.http
 import ch.waechter.benachrichtigung.Benachrichtigung
 import ch.waechter.benachrichtigung.Benachrichtigungskanaele
 import ch.waechter.benachrichtigung.Benachrichtigungskanal
+import ch.waechter.benachrichtigung.EmailBenachrichtigungskanal
+import ch.waechter.benachrichtigung.SmtpZugang
+import ch.waechter.fachschicht.Empfaenger
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import ch.waechter.persistenz.Datenbank
@@ -15,7 +18,7 @@ import kotlin.time.Clock
 
 /**
  * Startet den Server. Mit dem Subkommando `setup-totp` richtet es stattdessen das TOTP-Geheimnis ein (ADR-0003).
- * Umgebungsvariablen: PORT, DATENBANK_PFAD und, für den Server, PASSWORT_HASH (Argon2id im PHC-Format).
+ * Umgebungsvariablen: PORT, DATENBANK_PFAD, APP_URL, SMTP_* und, für den Server, PASSWORT_HASH (Argon2id im PHC-Format).
  */
 fun main(args: Array<String>) {
     val datenbankpfad = Path.of(System.getenv("DATENBANK_PFAD") ?: "daten/waechter.db")
@@ -43,8 +46,9 @@ private fun serverStarten(datenbankpfad: Path) {
     val abhaengigkeiten = Abhaengigkeiten(
         uhr = Clock.System,
         datenbankpfad = datenbankpfad,
-        benachrichtigungskanaele = Benachrichtigungskanaele(email = NochNichtAngebunden, push = NochNichtAngebunden),
+        benachrichtigungskanaele = Benachrichtigungskanaele(email = emailBenachrichtigungskanal(), push = NochNichtAngebunden("Push (ntfy) ist noch nicht angebunden.")),
         passwortHash = passwortHash,
+        appUrl = System.getenv("APP_URL") ?: "http://localhost:5173",
     )
     val port = System.getenv("PORT")?.toInt() ?: 8080
     embeddedServer(Netty, port = port) { vertragsWaechter(abhaengigkeiten) }.start(wait = true)
@@ -85,8 +89,32 @@ private fun qrFuersTerminal(qr: QrCode): String {
     }
 }
 
-/** Platzhalter, bis E-Mail (Brevo) und Push (ntfy) angebunden sind. */
-private object NochNichtAngebunden : Benachrichtigungskanal {
-    override suspend fun senden(benachrichtigung: Benachrichtigung) =
-        error("Dieser Benachrichtigungskanal ist noch nicht angebunden.")
+/**
+ * Der E-Mail-Versand über SMTP (Brevo). Zugangsdaten aus SMTP_HOST, SMTP_PORT, SMTP_BENUTZER, SMTP_PASSWORT und SMTP_ABSENDER.
+ * Fehlen sie, startet der Server trotzdem; jeder Versand scheitert dann mit einer klaren Meldung und wird erneut versucht.
+ */
+private fun emailBenachrichtigungskanal(): Benachrichtigungskanal {
+    val werte = listOf("SMTP_HOST", "SMTP_BENUTZER", "SMTP_PASSWORT", "SMTP_ABSENDER").associateWith { System.getenv(it) }
+    val fehlend = werte.filterValues { it.isNullOrBlank() }.keys
+    if (fehlend.isNotEmpty()) {
+        System.err.println("Warnung: E-Mail-Versand ist nicht eingerichtet, es fehlt ${fehlend.joinToString()}.")
+        return NochNichtAngebunden("Der E-Mail-Versand ist nicht eingerichtet (es fehlt ${fehlend.joinToString()}).")
+    }
+    val port = System.getenv("SMTP_PORT")?.let { text ->
+        text.toIntOrNull() ?: return NochNichtAngebunden("SMTP_PORT ist keine Zahl: $text").also { System.err.println("Warnung: SMTP_PORT ist keine Zahl: $text") }
+    } ?: 587
+    return EmailBenachrichtigungskanal(
+        SmtpZugang(
+            host = werte.getValue("SMTP_HOST")!!,
+            port = port,
+            benutzer = werte.getValue("SMTP_BENUTZER")!!,
+            passwort = werte.getValue("SMTP_PASSWORT")!!,
+            absender = werte.getValue("SMTP_ABSENDER")!!,
+        ),
+    )
+}
+
+/** Platzhalter für einen Benachrichtigungskanal, der (noch) nicht angebunden ist: Jeder Versand scheitert. */
+private class NochNichtAngebunden(private val grund: String) : Benachrichtigungskanal {
+    override suspend fun senden(benachrichtigung: Benachrichtigung, empfaenger: Empfaenger) = error(grund)
 }
