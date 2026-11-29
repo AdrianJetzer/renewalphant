@@ -1,0 +1,123 @@
+# Vertrags-Wächter
+
+Erfasst die laufenden Verträge einer einzelnen Person, kennt ihre Laufzeiten und Kündigungsfristen und erinnert rechtzeitig, bevor eine Kündigung nicht mehr möglich ist.
+
+## Language
+
+**Vertrag**:
+Eine wiederkehrende Vereinbarung mit einem Anbieter, die durch ihr Laufzeitmodell beschrieben wird – egal ob Streaming-Dienst, Versicherung oder Fitnessstudio.
+_Avoid_: Abo, Abonnement
+
+**Subscription**:
+Ein Vertrag mit dem Laufzeitmodell jederzeit kündbar. Wird aus dem Laufzeitmodell abgeleitet, ist also kein eigener Typ.
+_Avoid_: Abo, Mitgliedschaft
+
+**Laufzeitvertrag**:
+Ein Vertrag mit dem Laufzeitmodell befristet oder automatische Verlängerung. Wird aus dem Laufzeitmodell abgeleitet, ist also kein eigener Typ.
+_Avoid_: Vertrag (wenn nur diese Gruppe gemeint ist), Knebelvertrag
+
+### Laufzeitmodelle
+
+**Laufzeitmodell**:
+Die Regel, nach der ein Vertrag läuft und endet. Jeder Vertrag hat genau eines von drei: jederzeit kündbar, befristet oder automatische Verlängerung. Die App übernimmt es so, wie der Nutzer es erfasst, und prüft es nicht rechtlich.
+_Avoid_: Vertragstyp, Tarif
+
+**Jederzeit kündbar**:
+Laufzeitmodell ohne festes Ende. Der Vertrag läuft, bis der Nutzer kündigt.
+
+**Befristet**:
+Laufzeitmodell mit festem Laufzeitende, zu dem der Vertrag ohne Kündigung endet.
+
+**Automatische Verlängerung**:
+Laufzeitmodell mit Laufzeitende, Kündigungsfrist und Verlängerungsperiode. Ohne rechtzeitige Kündigung verlängert sich der Vertrag um die Verlängerungsperiode.
+_Avoid_: Knebelvertrag, stillschweigende Verlängerung
+
+**Verlängerungsperiode**:
+Der feste Zeitraum, um den sich ein Vertrag mit automatischer Verlängerung verlängert, wenn er nicht rechtzeitig gekündigt wird.
+_Avoid_: Verlängerungszeitraum, Folgelaufzeit
+
+**Kündigungsfrist**:
+Der Zeitraum in Wochen oder Monaten vor dem Laufzeitende, bis zu dem eine Kündigung eingegangen sein muss. Nur Verträge mit automatischer Verlängerung haben eine.
+
+### Fristen
+
+**Vertragsbeginn**:
+Der Tag, an dem ein Vertrag begonnen hat. Jeder Vertrag hat einen.
+_Avoid_: Startdatum, Abschlussdatum
+
+**Laufzeitende**:
+Der letzte Tag der aktuellen Periode eines befristeten Vertrags oder eines Vertrags mit automatischer Verlängerung. Jederzeit kündbare Verträge haben keins.
+_Avoid_: Vertragsende, Ablaufdatum
+
+**Kündigungsstichtag**:
+Der letzte Tag, an dem eine Kündigung beim Anbieter eingegangen sein muss, damit ein Vertrag mit automatischer Verlängerung zum Laufzeitende endet: das Laufzeitende minus die Kündigungsfrist.
+_Avoid_: Stichtag, Deadline, Kündigungsdatum
+
+**Anbieter**:
+Das Unternehmen, mit dem ein Vertrag besteht und bei dem gekündigt wird.
+_Avoid_: Vertragspartner, Provider, Firma
+
+**Kündigungsadresse**:
+Die Postanschrift und/oder E-Mail-Adresse, an die eine Kündigung beim Anbieter gehen muss.
+
+### Kosten
+
+**Betrag**:
+Was ein Vertrag pro Zahlungsintervall kostet, immer in Schweizer Franken (CHF). Ändert sich der Preis, wird er überschrieben, eine Preishistorie gibt es nicht.
+_Avoid_: Preis, Gebühr, Rate
+
+**Zahlungsintervall**:
+Wie oft der Betrag fällig wird: monatlich, quartalsweise, halbjährlich, jährlich oder einmalig. Einmalig gibt es nur bei befristeten Verträgen.
+_Avoid_: Abrechnungszeitraum, Turnus
+
+**Monatskosten**:
+Der Betrag eines Vertrags, umgerechnet auf einen Monat. Bei einmaliger Zahlung wird er vom Vertragsbeginn bis zum Laufzeitende umgelegt. Beendete Verträge haben keine Monatskosten.
+_Avoid_: monatliche Belastung, Fixkosten
+
+### Kündigung und Status
+
+**Kündigung**:
+Die vom Nutzer erfasste Tatsache, dass er einen Vertrag gekündigt hat, samt Kündigungstermin. Ob die Kündigung rechtzeitig beim Anbieter eingegangen ist, prüft die App nicht.
+
+**Kündigungsschreiben**:
+Ein von der App erzeugter, versandfertiger Kündigungstext für einen Vertrag, als PDF oder als Text. Der Nutzer verschickt es selbst, und die App speichert es nicht.
+_Avoid_: Kündigungsbrief, Kündigungsvorlage
+
+**Kündigungstermin**:
+Der Tag, an dem ein gekündigter Vertrag endet. Bei automatischer Verlängerung ist das normalerweise das aktuelle Laufzeitende.
+_Avoid_: Kündigungsdatum, Enddatum
+
+**Status**:
+Der aus den Daten abgeleitete Zustand eines Vertrags: aktiv (läuft, keine Kündigung), gekündigt (Kündigung erfasst, der Kündigungstermin liegt noch in der Zukunft) oder beendet (Kündigungstermin bzw. Laufzeitende eines befristeten Vertrags ist erreicht).
+_Avoid_: Zustand, State
+
+**Archiv**:
+Die Sammlung der beendeten Verträge. Sie bleiben dort sichtbar, zählen aber nicht mehr zu den Kosten und lösen keine Benachrichtigungen aus.
+_Avoid_: Papierkorb, Historie
+
+### Benachrichtigungen
+
+**Kündigungserinnerung**:
+Ein Hinweis an den Nutzer vor dem Kündigungsstichtag eines Vertrags mit automatischer Verlängerung, damit er noch rechtzeitig kündigen kann.
+_Avoid_: Reminder, Fristwarnung
+
+**Ablaufbenachrichtigung**:
+Ein Hinweis an den Nutzer vor dem Laufzeitende eines befristeten Vertrags. Eine Frist gibt es dabei nicht. Er soll den Nutzer nur entscheiden lassen, ob er neu abschließt.
+_Avoid_: Ablaufwarnung, Kündigungserinnerung (für befristete Verträge)
+
+**Benachrichtigungskanal**:
+Der Weg, auf dem eine Benachrichtigung den Nutzer erreicht: E-Mail oder Push. Für alle Verträge gilt eine Standardauswahl (E-Mail), die sich pro Vertrag überschreiben lässt.
+_Avoid_: Kanal (ohne Zusatz), Notification-Channel
+
+**Vorlaufzeit**:
+Wie viele Tage vor dem Kündigungsstichtag oder dem Laufzeitende eine Benachrichtigung verschickt wird. Sie gilt gleich für alle Verträge.
+_Avoid_: Vorwarnzeit, Offset
+
+### Einstellungen
+
+**Einstellungen**:
+Die vom Nutzer änderbaren Vorgaben, die für alle Verträge gelten: Zeitzone, Versandzeit, Vorlaufzeiten, Standard-Benachrichtigungskanal, Empfänger und Absenderdaten für das Kündigungsschreiben. Zugangsdaten und Geheimnisse gehören nicht dazu.
+_Avoid_: Settings, Konfiguration
+
+**Absenderdaten**:
+Name und Anschrift des Nutzers, die als Absender im Kündigungsschreiben stehen.
