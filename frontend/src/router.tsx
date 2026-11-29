@@ -1,11 +1,23 @@
 import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
 import { Startseite } from '@/routes/Startseite';
+import { VertragBearbeiten, VertragNeu } from '@/routes/VertragSeiten';
 
 const wurzel = createRootRoute({ component: Outlet });
 
 const startseite = createRoute({ getParentRoute: () => wurzel, path: '/', component: Startseite });
 
-export const router = createRouter({ routeTree: wurzel.addChildren([startseite]) });
+const vertragNeu = createRoute({ getParentRoute: () => wurzel, path: '/vertraege/neu', component: VertragNeu });
+
+const vertragBearbeiten = createRoute({
+  getParentRoute: () => wurzel,
+  path: '/vertraege/$id',
+  component: function Seite() {
+    const { id } = vertragBearbeiten.useParams();
+    return <VertragBearbeiten id={id} />;
+  },
+});
+
+export const router = createRouter({ routeTree: wurzel.addChildren([startseite, vertragNeu, vertragBearbeiten]) });
 
 declare module '@tanstack/react-router' {
   interface Register {

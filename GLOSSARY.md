@@ -16,6 +16,10 @@ _Avoid_: Abo, Mitgliedschaft
 Ein Vertrag mit dem Laufzeitmodell befristet oder automatische Verlängerung. Wird aus dem Laufzeitmodell abgeleitet, ist also kein eigener Typ.
 _Avoid_: Vertrag (wenn nur diese Gruppe gemeint ist), Knebelvertrag
 
+**Gruppe**:
+Die Einteilung eines Vertrags in Subscription oder Laufzeitvertrag, abgeleitet aus seinem Laufzeitmodell. Die Startseite listet die beiden Gruppen getrennt.
+_Avoid_: Kategorie, Typ
+
 ### Laufzeitmodelle
 
 **Laufzeitmodell**:

@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "generate": "openapi-typescript ../api/openapi.yaml -o src/api/schema.d.ts",
+    "generate": "openapi-typescript ../api/openapi.yaml --read-write-markers -o src/api/schema.d.ts",
     "predev": "npm run generate",
     "dev": "vite",
     "pretypecheck": "npm run generate",
@@ -20,7 +20,9 @@
     "@tanstack/react-router": "^1.170.46",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "motion": "^14.14.0",
     "openapi-fetch": "^0.17.0",
+    "openapi-typescript-helpers": "^0.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwind-merge": "^3.7.1"

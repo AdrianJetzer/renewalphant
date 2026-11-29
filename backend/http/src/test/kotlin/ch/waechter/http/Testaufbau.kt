@@ -4,17 +4,27 @@ import ch.waechter.benachrichtigung.Benachrichtigung
 import ch.waechter.benachrichtigung.Benachrichtigungskanaele
 import ch.waechter.benachrichtigung.Benachrichtigungskanal
 import com.atlassian.oai.validator.OpenApiInteractionValidator
+import com.atlassian.oai.validator.report.LevelResolver
+import com.atlassian.oai.validator.report.ValidationReport
 import com.atlassian.oai.validator.model.Request
 import com.atlassian.oai.validator.model.SimpleRequest
 import com.atlassian.oai.validator.model.SimpleResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.request.request
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
+import io.ktor.http.contentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import kotlinx.serialization.json.jsonObject
 import java.nio.file.Files
 import kotlin.io.path.deleteRecursively
 import kotlin.test.fail
@@ -38,8 +48,9 @@ class AufzeichnenderBenachrichtigungskanal : Benachrichtigungskanal {
     }
 }
 
-class Antwort(val status: HttpStatusCode, val text: String) {
+class Antwort(val status: HttpStatusCode, val text: String, val location: String?) {
     fun json(): JsonElement = Json.parseToJsonElement(text)
+    fun objekt(): JsonObject = json().jsonObject
 }
 
 class WaechterTest(
@@ -49,19 +60,31 @@ class WaechterTest(
     private val client: HttpClient,
 ) {
     suspend fun get(pfad: String): Antwort = senden(HttpMethod.Get, pfad)
+    suspend fun post(pfad: String, inhalt: JsonElement): Antwort = senden(HttpMethod.Post, pfad, inhalt.toString())
+    suspend fun put(pfad: String, inhalt: JsonElement): Antwort = senden(HttpMethod.Put, pfad, inhalt.toString())
+    suspend fun post(pfad: String, rohtext: String): Antwort = senden(HttpMethod.Post, pfad, rohtext)
 
-    private suspend fun senden(methode: HttpMethod, pfad: String): Antwort {
+    private suspend fun senden(methode: HttpMethod, pfad: String, inhalt: String? = null): Antwort {
         val url = "/api$pfad"
-        val antwort = client.request(url) { method = methode }
+        val antwort = client.request(url) {
+            method = methode
+            if (inhalt != null) {
+                contentType(ContentType.Application.Json)
+                setBody(inhalt)
+            }
+        }
         val text = antwort.bodyAsText()
         gegenSpecPruefen(methode, url, antwort.status, antwort.headers["Content-Type"], text)
-        return Antwort(antwort.status, text)
+        return Antwort(antwort.status, text, antwort.headers["Location"])
     }
 }
 
 private val validator: OpenApiInteractionValidator by lazy {
     val spec = System.getProperty("openapi.spec") ?: error("Systemeigenschaft openapi.spec fehlt")
-    OpenApiInteractionValidator.createForSpecificationUrl(java.io.File(spec).toURI().toString()).build()
+    OpenApiInteractionValidator.createForSpecificationUrl(java.io.File(spec).toURI().toString())
+        // Geprüft wird jede Antwort. Anfragen nicht, weil Tests absichtlich ungültige Eingaben schicken.
+        .withLevelResolver(LevelResolver.create().withLevel("validation.request", ValidationReport.Level.IGNORE).build())
+        .build()
 }
 
 /** Contract-Test (ADR-0001): Jede Antwort muss der openapi.yaml entsprechen. */
@@ -103,4 +126,21 @@ fun waechterTest(
     } finally {
         verzeichnis.deleteRecursively()
     }
+}
+
+/** Eine gültige Subscription, die einzelne Tests gezielt abwandeln. */
+fun subscription(
+    name: String = "Netflix",
+    anbieter: String = "Netflix",
+    betrag: Number = 18.90,
+    zahlungsintervall: String = "MONATLICH",
+    notiz: String? = null,
+): JsonObject = buildJsonObject {
+    put("name", name)
+    put("anbieter", anbieter)
+    if (notiz != null) put("notiz", notiz)
+    put("vertragsbeginn", "2021-03-12")
+    put("betrag", betrag)
+    put("zahlungsintervall", zahlungsintervall)
+    putJsonObject("laufzeitmodell") { put("art", "JEDERZEIT_KUENDBAR") }
 }

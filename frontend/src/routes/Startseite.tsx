@@ -1,9 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { vertraegeAbfrage } from '@/api/abfragen';
 import { Kopf } from '@/components/Kopf';
+import { Kostenleiste } from '@/components/Kostenleiste';
+import { Liste } from '@/components/Liste';
+import { buttonVariants } from '@/components/ui/button';
 
 export function Startseite() {
   const vertraege = useQuery(vertraegeAbfrage);
+  const subscriptions = vertraege.data?.filter((v) => v.gruppe === 'SUBSCRIPTION' && v.status !== 'BEENDET') ?? [];
 
   return (
     <div className="mx-auto min-h-screen max-w-4xl px-5 pb-36 sm:px-8">
@@ -11,6 +16,17 @@ export function Startseite() {
       <main className="pt-6 sm:pt-10">
         {vertraege.isError && <p className="text-muted-foreground">Verträge konnten nicht geladen werden.</p>}
         {vertraege.data?.length === 0 && <LeererZustand />}
+        {vertraege.data && vertraege.data.length > 0 && (
+          <>
+            <Kostenleiste vertraege={vertraege.data} />
+            {subscriptions.length > 0 && <Liste titel="Subscriptions" vertraege={subscriptions} />}
+            <div className="mt-12">
+              <Link to="/vertraege/neu" className={buttonVariants({ variant: 'outline' })}>
+                Vertrag erfassen
+              </Link>
+            </div>
+          </>
+        )}
       </main>
     </div>
   );
@@ -25,6 +41,9 @@ function LeererZustand() {
       <p className="mx-auto mt-5 max-w-sm text-[15px] leading-relaxed text-muted-foreground">
         Sobald du einen Vertrag erfasst, wacht die App über seine Fristen.
       </p>
+      <Link to="/vertraege/neu" className={buttonVariants({ className: 'mt-8' })}>
+        Ersten Vertrag erfassen
+      </Link>
     </section>
   );
 }

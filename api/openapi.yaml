@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Vertrags-Wächter
-  version: 0.1.0
+  version: 0.2.0
   description: |
     API-Vertrag zwischen Backend und Frontend des Vertrags-Wächters.
     Diese Datei ist handgeschrieben und das Original (ADR-0001).
     Fachbegriffe folgen dem GLOSSARY.md (ADR-0004).
+    Abgeleitete Werte sind `readOnly`: Das Backend berechnet sie, der Client schickt sie nie.
 servers:
   - url: /api
 paths:
@@ -22,15 +23,108 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Vertrag"
+    post:
+      operationId: vertragErfassen
+      summary: Einen Vertrag erfassen
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Vertrag"
+      responses:
+        "201":
+          description: Der erfasste Vertrag mit seinen abgeleiteten Werten.
+          headers:
+            Location:
+              description: Pfad des neuen Vertrags.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vertrag"
+        "400":
+          $ref: "#/components/responses/UnlesbareAnfrage"
+        "422":
+          $ref: "#/components/responses/UngueltigeEingabe"
+  /vertraege/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: vertragLesen
+      summary: Einen Vertrag lesen
+      responses:
+        "200":
+          description: Der Vertrag mit seinen abgeleiteten Werten.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vertrag"
+        "404":
+          $ref: "#/components/responses/NichtGefunden"
+    put:
+      operationId: vertragBearbeiten
+      summary: Einen Vertrag bearbeiten
+      description: Ersetzt alle erfassten Angaben des Vertrags.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Vertrag"
+      responses:
+        "200":
+          description: Der bearbeitete Vertrag mit seinen abgeleiteten Werten.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vertrag"
+        "400":
+          $ref: "#/components/responses/UnlesbareAnfrage"
+        "404":
+          $ref: "#/components/responses/NichtGefunden"
+        "422":
+          $ref: "#/components/responses/UngueltigeEingabe"
 components:
+  responses:
+    UnlesbareAnfrage:
+      description: Der Inhalt der Anfrage ist kein lesbares JSON-Objekt.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Fehler"
+    NichtGefunden:
+      description: Diesen Vertrag gibt es nicht.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Fehler"
+    UngueltigeEingabe:
+      description: Mindestens eine Angabe ist ungültig. Pro Feld gibt es eine deutsche Meldung.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Validierungsfehler"
   schemas:
     Vertrag:
-      description: |
-        Platzhalter. Die vollständige Form (Laufzeitmodell, Betrag, abgeleitete Felder)
-        kommt mit dem Erfassen von Verträgen hinzu.
       type: object
       additionalProperties: false
-      required: [id, name, anbieter]
+      required:
+        - id
+        - name
+        - anbieter
+        - vertragsbeginn
+        - betrag
+        - zahlungsintervall
+        - laufzeitmodell
+        - gruppe
+        - status
+        - monatskosten
       properties:
         id:
           type: string
@@ -41,3 +135,73 @@ components:
         anbieter:
           type: string
           minLength: 1
+        notiz:
+          type: [string, "null"]
+        vertragsbeginn:
+          type: string
+          format: date
+        betrag:
+          description: Was der Vertrag pro Zahlungsintervall kostet, in CHF, mit höchstens zwei Nachkommastellen.
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1000000
+        zahlungsintervall:
+          $ref: "#/components/schemas/Zahlungsintervall"
+        laufzeitmodell:
+          $ref: "#/components/schemas/Laufzeitmodell"
+        gruppe:
+          readOnly: true
+          $ref: "#/components/schemas/Gruppe"
+        status:
+          readOnly: true
+          $ref: "#/components/schemas/Status"
+        monatskosten:
+          description: Der Betrag umgerechnet auf einen Monat, in CHF, auf Rappen gerundet.
+          readOnly: true
+          type: number
+          minimum: 0
+    Zahlungsintervall:
+      description: EINMALIG gibt es nur bei befristeten Verträgen.
+      type: string
+      enum: [MONATLICH, QUARTALSWEISE, HALBJAEHRLICH, JAEHRLICH, EINMALIG]
+    Laufzeitmodell:
+      description: |
+        Die Regel, nach der ein Vertrag läuft und endet.
+        Befristet und automatische Verlängerung kommen mit den Laufzeitverträgen hinzu.
+      oneOf:
+        - $ref: "#/components/schemas/JederzeitKuendbar"
+      discriminator:
+        propertyName: art
+        mapping:
+          JEDERZEIT_KUENDBAR: "#/components/schemas/JederzeitKuendbar"
+    JederzeitKuendbar:
+      type: object
+      additionalProperties: false
+      required: [art]
+      properties:
+        art:
+          type: string
+          const: JEDERZEIT_KUENDBAR
+    Gruppe:
+      type: string
+      enum: [SUBSCRIPTION, LAUFZEITVERTRAG]
+    Status:
+      type: string
+      enum: [AKTIV, GEKUENDIGT, BEENDET]
+    Fehler:
+      type: object
+      additionalProperties: false
+      required: [meldung]
+      properties:
+        meldung:
+          type: string
+    Validierungsfehler:
+      type: object
+      additionalProperties: false
+      required: [fehler]
+      properties:
+        fehler:
+          description: Pro ungültigem Feld eine deutsche Meldung. Verschachtelte Felder mit Punkt, z. B. `laufzeitmodell.art`.
+          type: object
+          additionalProperties:
+            type: string

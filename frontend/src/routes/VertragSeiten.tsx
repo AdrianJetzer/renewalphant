@@ -1,0 +1,37 @@
+import type { ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { vertragAbfrage } from '@/api/abfragen';
+import { Kopf } from '@/components/Kopf';
+import { VertragFormular } from '@/components/VertragFormular';
+
+function Rahmen({ titel, children }: { titel: ReactNode; children: ReactNode }) {
+  return (
+    <div className="mx-auto min-h-screen max-w-xl px-5 pb-24 sm:px-8">
+      <Kopf heute={new Date()} />
+      <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
+        ← Übersicht
+      </Link>
+      <h1 className="mt-6 mb-8 font-serif text-[40px] leading-none sm:text-[48px]">{titel}</h1>
+      {children}
+    </div>
+  );
+}
+
+export function VertragNeu() {
+  return (
+    <Rahmen titel="Vertrag erfassen">
+      <VertragFormular />
+    </Rahmen>
+  );
+}
+
+export function VertragBearbeiten({ id }: { id: string }) {
+  const vertrag = useQuery(vertragAbfrage(id));
+  return (
+    <Rahmen titel={vertrag.data ? <em className="italic">{vertrag.data.name}</em> : 'Vertrag'}>
+      {vertrag.isError && <p className="text-muted-foreground">{vertrag.error.message}</p>}
+      {vertrag.data && <VertragFormular key={vertrag.data.id} vertrag={vertrag.data} />}
+    </Rahmen>
+  );
+}
