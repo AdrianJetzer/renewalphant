@@ -37,6 +37,7 @@ data class VertragAntwort(
     @Serializable(with = FrankenSerializer::class) val betrag: BigDecimal,
     val zahlungsintervall: Zahlungsintervall,
     val laufzeitmodell: LaufzeitmodellAntwort,
+    val kuendigung: KuendigungAntwort?,
     val gruppe: Gruppe,
     val status: Status,
     val laufzeitende: LocalDate?,
@@ -56,6 +57,7 @@ data class VertragAntwort(
                 betrag = v.betrag,
                 zahlungsintervall = v.zahlungsintervall,
                 laufzeitmodell = LaufzeitmodellAntwort.von(v.laufzeitmodell),
+                kuendigung = v.kuendigung?.let { KuendigungAntwort(it.kuendigungstermin) },
                 gruppe = auswertung.gruppe,
                 status = auswertung.status,
                 laufzeitende = auswertung.laufzeitende,
@@ -99,6 +101,13 @@ sealed interface LaufzeitmodellAntwort {
         }
     }
 }
+
+@Serializable
+data class KuendigungAntwort(val kuendigungstermin: LocalDate)
+
+/** Was der Client beim Kündigen schickt. Ohne Termin gilt bei Laufzeitverträgen das aktuelle Laufzeitende. */
+@Serializable
+data class KuendigungEingabe(val kuendigungstermin: String? = null)
 
 @Serializable
 data class KuendigungsfristAntwort(val menge: Int, val einheit: Kuendigungsfrist.Einheit)

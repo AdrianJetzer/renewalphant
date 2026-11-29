@@ -9,6 +9,7 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: {
-    proxy: { '/api': 'http://localhost:8080' },
+    // Ziel des Backends im Dev-Modus; mit API_ZIEL umstellbar, wenn Port 8080 belegt ist.
+    proxy: { '/api': process.env.API_ZIEL ?? 'http://localhost:8080' },
   },
 });

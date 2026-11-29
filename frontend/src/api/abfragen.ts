@@ -1,8 +1,9 @@
 import { queryOptions } from '@tanstack/react-query';
 import { api, type VertragEingabe } from './client';
 
+/** Die laufenden Verträge (aktiv und gekündigt). */
 export const vertraegeAbfrage = queryOptions({
-  queryKey: ['vertraege'],
+  queryKey: ['vertraege', 'laufend'],
   queryFn: async () => {
     const { data, error } = await api.GET('/vertraege');
     if (error || !data) throw new Error('Verträge konnten nicht geladen werden.');
@@ -10,9 +11,19 @@ export const vertraegeAbfrage = queryOptions({
   },
 });
 
+/** Das Archiv: die beendeten Verträge. */
+export const archivAbfrage = queryOptions({
+  queryKey: ['vertraege', 'archiv'],
+  queryFn: async () => {
+    const { data, error } = await api.GET('/vertraege', { params: { query: { status: ['BEENDET'] } } });
+    if (error || !data) throw new Error('Das Archiv konnte nicht geladen werden.');
+    return data;
+  },
+});
+
 export const vertragAbfrage = (id: string) =>
   queryOptions({
-    queryKey: ['vertraege', id],
+    queryKey: ['vertraege', 'einzeln', id],
     queryFn: async () => {
       const { data, error } = await api.GET('/vertraege/{id}', { params: { path: { id } } });
       if (error || !data) throw new Error(error?.meldung ?? 'Der Vertrag konnte nicht geladen werden.');
@@ -34,4 +45,21 @@ export async function vertragSpeichern(id: string | undefined, eingabe: VertragE
   if (data) return data;
   if (error && 'fehler' in error) throw new Eingabefehler(error.fehler);
   throw new Error(error && 'meldung' in error ? error.meldung : `Speichern fehlgeschlagen (${response.status}).`);
+}
+
+/** Erfasst eine Kündigung. Ohne Termin gilt bei Laufzeitverträgen das aktuelle Laufzeitende. */
+export async function kuendigen(id: string, kuendigungstermin?: string) {
+  const { data, error, response } = await api.POST('/vertraege/{id}/kuendigung', {
+    params: { path: { id } },
+    body: kuendigungstermin ? { kuendigungstermin } : {},
+  });
+  if (data) return data;
+  if (error && 'fehler' in error) throw new Eingabefehler(error.fehler);
+  throw new Error(error && 'meldung' in error ? error.meldung : `Kündigen fehlgeschlagen (${response.status}).`);
+}
+
+export async function kuendigungZuruecknehmen(id: string) {
+  const { data, error, response } = await api.DELETE('/vertraege/{id}/kuendigung', { params: { path: { id } } });
+  if (data) return data;
+  throw new Error(error?.meldung ?? `Zurücknehmen fehlgeschlagen (${response.status}).`);
 }

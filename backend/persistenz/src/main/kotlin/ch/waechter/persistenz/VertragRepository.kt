@@ -1,5 +1,6 @@
 package ch.waechter.persistenz
 
+import ch.waechter.fachschicht.Kuendigung
 import ch.waechter.fachschicht.Kuendigungsfrist
 import ch.waechter.fachschicht.Laufzeitmodell
 import ch.waechter.fachschicht.Vertrag
@@ -29,6 +30,7 @@ private object VertragTabelle : Table("vertrag") {
     val kuendigungsfristMenge = integer("kuendigungsfrist_menge").nullable()
     val kuendigungsfristEinheit = text("kuendigungsfrist_einheit").nullable()
     val verlaengerungsperiodeMonate = integer("verlaengerungsperiode_monate").nullable()
+    val kuendigungstermin = text("kuendigungstermin").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -79,6 +81,7 @@ private fun UpdateBuilder<*>.fakten(v: Vertrag) {
     this[VertragTabelle.kuendigungsfristMenge] = automatisch?.kuendigungsfrist?.menge
     this[VertragTabelle.kuendigungsfristEinheit] = automatisch?.kuendigungsfrist?.einheit?.name
     this[VertragTabelle.verlaengerungsperiodeMonate] = automatisch?.verlaengerungsperiodeMonate
+    this[VertragTabelle.kuendigungstermin] = v.kuendigung?.kuendigungstermin?.toString()
 }
 
 private fun ResultRow.zuVertrag() = Vertrag(
@@ -90,6 +93,7 @@ private fun ResultRow.zuVertrag() = Vertrag(
     betrag = BigDecimal.valueOf(this[VertragTabelle.betragRappen], 2),
     zahlungsintervall = Zahlungsintervall.valueOf(this[VertragTabelle.zahlungsintervall]),
     laufzeitmodell = zuLaufzeitmodell(),
+    kuendigung = this[VertragTabelle.kuendigungstermin]?.let { Kuendigung(LocalDate.parse(it)) },
 )
 
 private fun ResultRow.zuLaufzeitmodell(): Laufzeitmodell = when (val art = this[VertragTabelle.laufzeitmodell]) {

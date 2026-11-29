@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { vertragAbfrage } from '@/api/abfragen';
 import { Kopf } from '@/components/Kopf';
+import { KuendigungAbschnitt } from '@/components/KuendigungAbschnitt';
 import { VertragFormular } from '@/components/VertragFormular';
 
 function Rahmen({ titel, children }: { titel: ReactNode; children: ReactNode }) {
@@ -31,7 +32,12 @@ export function VertragBearbeiten({ id }: { id: string }) {
   return (
     <Rahmen titel={vertrag.data ? <em className="italic">{vertrag.data.name}</em> : 'Vertrag'}>
       {vertrag.isError && <p className="text-muted-foreground">{vertrag.error.message}</p>}
-      {vertrag.data && <VertragFormular key={vertrag.data.id} vertrag={vertrag.data} />}
+      {vertrag.data && (
+        <>
+          <KuendigungAbschnitt key={`${vertrag.data.id}-${vertrag.data.status}`} vertrag={vertrag.data} />
+          <VertragFormular key={vertrag.data.id} vertrag={vertrag.data} />
+        </>
+      )}
     </Rahmen>
   );
 }

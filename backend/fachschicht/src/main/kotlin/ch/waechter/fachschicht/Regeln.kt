@@ -13,6 +13,21 @@ const val HOECHSTDAUER_MONATE = 1200
 fun vertragsbeginnVerstoss(vertragsbeginn: LocalDate): String? =
     if (vertragsbeginn.year !in 1900..2100) "Der Vertragsbeginn muss zwischen 1900 und 2100 liegen." else null
 
+/** Fachliche Regel für den Kündigungstermin: nicht vor dem Vertragsbeginn, nicht nach 2100. */
+fun kuendigungsterminVerstoss(kuendigungstermin: LocalDate, vertragsbeginn: LocalDate): String? = when {
+    kuendigungstermin < vertragsbeginn -> "Der Kündigungstermin darf nicht vor dem Vertragsbeginn liegen."
+    kuendigungstermin.year > 2100 -> "Der Kündigungstermin darf nicht nach 2100 liegen."
+    else -> null
+}
+
+/** Fachliche Regel beim Bearbeiten: Ein gekündigter Vertrag kann nicht nach seinem Kündigungstermin beginnen. */
+fun vertragsbeginnVerstoss(vertragsbeginn: LocalDate, kuendigung: Kuendigung?): String? =
+    if (kuendigung != null && kuendigung.kuendigungstermin < vertragsbeginn) {
+        "Der Vertragsbeginn darf nicht nach dem Kündigungstermin liegen."
+    } else {
+        null
+    }
+
 /** Fachliche Regel für den Betrag: Die deutsche Meldung, wenn sie verletzt ist, sonst null. */
 fun betragVerstoss(betrag: BigDecimal): String? = when {
     betrag.signum() <= 0 -> "Der Betrag muss grösser als 0 sein."

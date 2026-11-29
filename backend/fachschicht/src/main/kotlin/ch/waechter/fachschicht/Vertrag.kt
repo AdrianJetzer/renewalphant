@@ -14,7 +14,11 @@ data class Vertrag(
     val betrag: BigDecimal,
     val zahlungsintervall: Zahlungsintervall,
     val laufzeitmodell: Laufzeitmodell,
+    val kuendigung: Kuendigung? = null,
 )
+
+/** Die erfasste Tatsache, dass der Nutzer gekündigt hat. Ob rechtzeitig, prüft die App nicht. */
+data class Kuendigung(val kuendigungstermin: LocalDate)
 
 enum class Zahlungsintervall(val zahlungenProJahr: Int?) {
     MONATLICH(12),

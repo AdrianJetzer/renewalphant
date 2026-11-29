@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Vertrags-Wächter
-  version: 0.3.0
+  version: 0.4.0
   description: |
     API-Vertrag zwischen Backend und Frontend des Vertrags-Wächters.
     Diese Datei ist handgeschrieben und das Original (ADR-0001).
@@ -13,16 +13,33 @@ paths:
   /vertraege:
     get:
       operationId: vertraegeAuflisten
-      summary: Alle Verträge
+      summary: Verträge, standardmässig ohne die beendeten
+      parameters:
+        - name: status
+          in: query
+          description: Nur Verträge mit diesen Status. Ohne Angabe AKTIV und GEKUENDIGT; das Archiv ist BEENDET.
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/Status"
       responses:
         "200":
-          description: Die erfassten Verträge.
+          description: Die passenden Verträge.
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: "#/components/schemas/Vertrag"
+        "400":
+          description: Unbekannter Status im Filter.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
     post:
       operationId: vertragErfassen
       summary: Einen Vertrag erfassen
@@ -90,8 +107,64 @@ paths:
           $ref: "#/components/responses/NichtGefunden"
         "422":
           $ref: "#/components/responses/UngueltigeEingabe"
+  /vertraege/{id}/kuendigung:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: kuendigungErfassen
+      summary: Eine Kündigung erfassen
+      description: |
+        Ohne Kündigungstermin gilt bei Laufzeitverträgen das aktuelle Laufzeitende.
+        Bei einer Subscription muss er angegeben werden. Eine bestehende Kündigung wird ersetzt.
+        Beendete Verträge lassen sich nicht mehr kündigen.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KuendigungErfassen"
+      responses:
+        "200":
+          description: Der gekündigte Vertrag.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vertrag"
+        "400":
+          $ref: "#/components/responses/UnlesbareAnfrage"
+        "404":
+          $ref: "#/components/responses/NichtGefunden"
+        "409":
+          $ref: "#/components/responses/FalscherStatus"
+        "422":
+          $ref: "#/components/responses/UngueltigeEingabe"
+    delete:
+      operationId: kuendigungZuruecknehmen
+      summary: Eine Kündigung zurücknehmen
+      description: Nur solange der Vertrag gekündigt und noch nicht beendet ist.
+      responses:
+        "200":
+          description: Der wieder aktive Vertrag.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vertrag"
+        "404":
+          $ref: "#/components/responses/NichtGefunden"
+        "409":
+          $ref: "#/components/responses/FalscherStatus"
 components:
   responses:
+    FalscherStatus:
+      description: Im aktuellen Status des Vertrags ist das nicht möglich.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Fehler"
     UnlesbareAnfrage:
       description: Der Inhalt der Anfrage ist kein lesbares JSON-Objekt.
       content:
@@ -122,6 +195,7 @@ components:
         - betrag
         - zahlungsintervall
         - laufzeitmodell
+        - kuendigung
         - gruppe
         - status
         - laufzeitende
@@ -153,6 +227,12 @@ components:
           $ref: "#/components/schemas/Zahlungsintervall"
         laufzeitmodell:
           $ref: "#/components/schemas/Laufzeitmodell"
+        kuendigung:
+          description: Wird über /vertraege/{id}/kuendigung erfasst und zurückgenommen, beim Bearbeiten bleibt sie erhalten.
+          readOnly: true
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Kuendigung"
         gruppe:
           readOnly: true
           $ref: "#/components/schemas/Gruppe"
@@ -163,14 +243,15 @@ components:
           description: |
             Der Tag, an dem die aktuelle Periode endet: Vertragsbeginn plus Laufzeit (Jahrestag),
             bei automatischer Verlängerung plus so viele Verlängerungsperioden, bis der
-            Kündigungsstichtag nicht mehr in der Vergangenheit liegt. Null bei jederzeit kündbar.
+            Kündigungsstichtag nicht mehr in der Vergangenheit liegt bzw., wenn gekündigt,
+            bis zum Kündigungstermin. Null bei jederzeit kündbar.
           readOnly: true
           type: [string, "null"]
           format: date
         kuendigungsstichtag:
           description: |
             Laufzeitende minus Kündigungsfrist, auf denselben Kalendertag (sonst Monatsletzter),
-            Wochen als 7 × n Tage. Nur bei automatischer Verlängerung, sonst null.
+            Wochen als 7 × n Tage. Nur bei automatischer Verlängerung ohne Kündigung, sonst null.
           readOnly: true
           type: [string, "null"]
           format: date
@@ -178,7 +259,7 @@ components:
           description: |
             Wie viel Zeit bis zum Kündigungsstichtag vergangen ist, gezählt ab dem vorherigen
             Kündigungsstichtag (in der ersten Periode ab dem Vertragsbeginn). Bei befristeten
-            Verträgen vom Vertragsbeginn bis zum Laufzeitende. Null bei jederzeit kündbar.
+            Verträgen vom Vertragsbeginn bis zum Laufzeitende. Null bei jederzeit kündbar und bei gekündigten Verträgen.
           readOnly: true
           type: [number, "null"]
           minimum: 0
@@ -260,6 +341,23 @@ components:
       type: integer
       minimum: 1
       maximum: 1200
+    Kuendigung:
+      type: object
+      additionalProperties: false
+      required: [kuendigungstermin]
+      properties:
+        kuendigungstermin:
+          description: Der Tag, an dem der gekündigte Vertrag endet.
+          type: string
+          format: date
+    KuendigungErfassen:
+      type: object
+      additionalProperties: false
+      properties:
+        kuendigungstermin:
+          description: Nicht vor dem Vertragsbeginn. Fehlt er, gilt bei Laufzeitverträgen das aktuelle Laufzeitende.
+          type: string
+          format: date
     Gruppe:
       type: string
       enum: [SUBSCRIPTION, LAUFZEITVERTRAG]

@@ -63,6 +63,7 @@ class WaechterTest(
     suspend fun post(pfad: String, inhalt: JsonElement): Antwort = senden(HttpMethod.Post, pfad, inhalt.toString())
     suspend fun put(pfad: String, inhalt: JsonElement): Antwort = senden(HttpMethod.Put, pfad, inhalt.toString())
     suspend fun post(pfad: String, rohtext: String): Antwort = senden(HttpMethod.Post, pfad, rohtext)
+    suspend fun delete(pfad: String): Antwort = senden(HttpMethod.Delete, pfad)
 
     private suspend fun senden(methode: HttpMethod, pfad: String, inhalt: String? = null): Antwort {
         val url = "/api$pfad"
@@ -89,7 +90,11 @@ private val validator: OpenApiInteractionValidator by lazy {
 
 /** Contract-Test (ADR-0001): Jede Antwort muss der openapi.yaml entsprechen. */
 private fun gegenSpecPruefen(methode: HttpMethod, url: String, status: HttpStatusCode, contentType: String?, text: String) {
-    val request = SimpleRequest.Builder(Request.Method.valueOf(methode.value), url).build()
+    val pfad = url.substringBefore('?')
+    val abfrage = url.substringAfter('?', "").split('&').filter { it.isNotEmpty() }.map { it.substringBefore('=') to it.substringAfter('=') }
+    val request = SimpleRequest.Builder(Request.Method.valueOf(methode.value), pfad)
+        .apply { abfrage.groupBy({ it.first }, { it.second }).forEach { (name, werte) -> withQueryParam(name, werte) } }
+        .build()
     val response = SimpleResponse.Builder.status(status.value)
         .apply { if (contentType != null) withContentType(contentType) }
         .withBody(text)

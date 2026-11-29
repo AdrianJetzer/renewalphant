@@ -33,7 +33,9 @@ export const ZAHLUNGSINTERVALL: Record<Zahlungsintervall, string> = {
 
 /** Kurzinfo unter dem Namen, z. B. „jederzeit kündbar · monatlich“ oder „kündbar bis 15.12.2026“. */
 export function kurzinfo(v: Vertrag): string {
-  if (v.status === 'BEENDET') return 'beendet';
+  const ende = endetAm(v);
+  if (v.status === 'BEENDET') return ende ? `beendet am ${datum(ende)}` : 'beendet';
+  if (v.status === 'GEKUENDIGT' && ende) return `gekündigt · endet ${datum(ende)}`;
   switch (v.laufzeitmodell.art) {
     case 'JEDERZEIT_KUENDBAR':
       return `jederzeit kündbar · ${ZAHLUNGSINTERVALL[v.zahlungsintervall]}`;
@@ -43,6 +45,9 @@ export function kurzinfo(v: Vertrag): string {
       return `kündbar bis ${datum(v.kuendigungsstichtag!)}`;
   }
 }
+
+/** Der Tag, an dem der Vertrag endet bzw. geendet hat, so wie ihn das Backend liefert: Kündigungstermin, sonst Laufzeitende. */
+const endetAm = (v: Vertrag) => v.kuendigung?.kuendigungstermin ?? v.laufzeitende ?? undefined;
 
 export const initialen = (name: string) =>
   name

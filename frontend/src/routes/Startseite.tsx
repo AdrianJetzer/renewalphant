@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { vertraegeAbfrage } from '@/api/abfragen';
+import { archivAbfrage, vertraegeAbfrage } from '@/api/abfragen';
 import { Kopf } from '@/components/Kopf';
 import { Kostenleiste } from '@/components/Kostenleiste';
 import { Liste } from '@/components/Liste';
@@ -8,7 +8,8 @@ import { buttonVariants } from '@/components/ui/button';
 
 export function Startseite() {
   const vertraege = useQuery(vertraegeAbfrage);
-  const laufend = vertraege.data?.filter((v) => v.status !== 'BEENDET') ?? [];
+  const archiv = useQuery(archivAbfrage);
+  const laufend = vertraege.data ?? [];
   const subscriptions = laufend.filter((v) => v.gruppe === 'SUBSCRIPTION');
   const laufzeitvertraege = laufend.filter((v) => v.gruppe === 'LAUFZEITVERTRAG');
 
@@ -29,6 +30,12 @@ export function Startseite() {
               </Link>
             </div>
           </>
+        )}
+        {archiv.data && (
+          <Link to="/archiv" className="group mt-14 flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+            Archiv · {archiv.data.length} {archiv.data.length === 1 ? 'beendeter Vertrag' : 'beendete Verträge'}
+            <span className="transition-transform group-hover:translate-x-1">→</span>
+          </Link>
         )}
       </main>
     </div>

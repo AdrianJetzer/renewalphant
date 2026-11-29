@@ -99,7 +99,7 @@ Der Tag, an dem ein gekündigter Vertrag endet. Bei automatischer Verlängerung 
 _Avoid_: Kündigungsdatum, Enddatum
 
 **Status**:
-Der aus den Daten abgeleitete Zustand eines Vertrags: aktiv (läuft, keine Kündigung), gekündigt (Kündigung erfasst, der Kündigungstermin liegt noch in der Zukunft) oder beendet (Kündigungstermin bzw. Laufzeitende eines befristeten Vertrags ist erreicht).
+Der aus den Daten abgeleitete Zustand eines Vertrags: aktiv (läuft, keine Kündigung), gekündigt (Kündigung erfasst, der Kündigungstermin ist noch nicht vorbei) oder beendet (der Kündigungstermin bzw. das Laufzeitende eines befristeten Vertrags liegt vor heute). Am Kündigungstermin selbst ist ein Vertrag also noch gekündigt.
 _Avoid_: Zustand, State
 
 **Archiv**:
