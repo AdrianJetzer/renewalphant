@@ -18,6 +18,7 @@ class Datenbank(pfad: Path) {
 
     val vertraege = VertragRepository(datenbank)
     val zugang = ZugangRepository(datenbank)
+    val einstellungen = EinstellungenRepository(datenbank)
 }
 
 private fun verbinden(pfad: Path): Database {

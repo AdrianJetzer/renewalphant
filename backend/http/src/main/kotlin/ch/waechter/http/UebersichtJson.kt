@@ -11,12 +11,14 @@ import java.math.BigDecimal
 /** Die Übersicht, wie sie die Startseite bekommt. */
 @Serializable
 data class UebersichtAntwort(
+    val heute: LocalDate,
     val fristen: List<FristAntwort>,
     val ereignisse: List<EreignisAntwort>,
     val kosten: KostenAntwort,
 ) {
     companion object {
         fun von(u: Uebersicht) = UebersichtAntwort(
+            heute = u.heute,
             fristen = u.fristen.map(FristAntwort::von),
             ereignisse = u.ereignisse.map(EreignisAntwort::von),
             kosten = KostenAntwort.von(u.kosten),

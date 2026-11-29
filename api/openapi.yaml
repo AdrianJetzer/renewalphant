@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Vertrags-Wächter
-  version: 0.6.0
+  version: 0.7.0
   description: |
     API-Vertrag zwischen Backend und Frontend des Vertrags-Wächters.
     Diese Datei ist handgeschrieben und das Original (ADR-0001).
@@ -177,7 +177,7 @@ paths:
       summary: Was die Startseite braucht, in einem Aufruf
       description: |
         Die anstehenden Fristen, die Ereignisse der nächsten 12 Monate und die Kosten.
-        Beendete Verträge kommen nicht vor. Die Vorlaufzeit beträgt vorerst fest 30 Tage.
+        Beendete Verträge kommen nicht vor. Dringend ist eine Frist innerhalb der längsten Vorlaufzeit ihrer Art (Einstellungen).
       responses:
         "401":
           $ref: "#/components/responses/NichtAngemeldet"
@@ -187,6 +187,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Uebersicht"
+  /einstellungen:
+    get:
+      operationId: einstellungenLesen
+      summary: Die Einstellungen, Standardwerte solange nichts gespeichert ist
+      responses:
+        "401":
+          $ref: "#/components/responses/NichtAngemeldet"
+        "200":
+          description: Die Einstellungen.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Einstellungen"
+    put:
+      operationId: einstellungenSpeichern
+      summary: Die Einstellungen speichern
+      description: Ersetzt alle Einstellungen. Geheimnisse wie Zugangsdaten gehören nicht dazu.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Einstellungen"
+      responses:
+        "401":
+          $ref: "#/components/responses/NichtAngemeldet"
+        "200":
+          description: Die gespeicherten Einstellungen.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Einstellungen"
+        "400":
+          $ref: "#/components/responses/UnlesbareAnfrage"
+        "422":
+          $ref: "#/components/responses/UngueltigeEingabe"
   /session:
     post:
       operationId: anmelden
@@ -456,8 +492,12 @@ components:
     Uebersicht:
       type: object
       additionalProperties: false
-      required: [fristen, ereignisse, kosten]
+      required: [heute, fristen, ereignisse, kosten]
       properties:
+        heute:
+          description: Der Tag, von dem aus gerechnet ist, in der Zeitzone aus den Einstellungen.
+          type: string
+          format: date
         fristen:
           description: Pro Vertrag die nächste Frist ab heute, die nächste zuerst.
           type: array
@@ -570,6 +610,82 @@ components:
           description: Der sechsstellige Code aus der Authenticator-App.
           type: string
           writeOnly: true
+    Einstellungen:
+      type: object
+      additionalProperties: false
+      required: [zeitzone, versandzeit, vorlaufzeiten, benachrichtigung, absenderdaten]
+      properties:
+        zeitzone:
+          description: IANA-Zeitzone, bestimmt „heute“. Standard Europe/Zurich.
+          type: string
+        versandzeit:
+          description: HH:MM in der Zeitzone. Standard 08:00.
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        vorlaufzeiten:
+          $ref: "#/components/schemas/Vorlaufzeiten"
+        benachrichtigung:
+          $ref: "#/components/schemas/Benachrichtigungseinstellungen"
+        absenderdaten:
+          $ref: "#/components/schemas/Absenderdaten"
+    Vorlaufzeiten:
+      description: Tage vor der Frist, je eine Benachrichtigung. Die längste bestimmt, ab wann eine Frist dringend ist.
+      type: object
+      additionalProperties: false
+      required: [kuendigungserinnerung, ablaufbenachrichtigung]
+      properties:
+        kuendigungserinnerung:
+          description: Vor dem Kündigungsstichtag. Standard 30 und 7.
+          $ref: "#/components/schemas/Tagesliste"
+        ablaufbenachrichtigung:
+          description: Vor dem Laufzeitende befristeter Verträge. Standard 30.
+          $ref: "#/components/schemas/Tagesliste"
+    Tagesliste:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items:
+        type: integer
+        minimum: 1
+        maximum: 365
+    Benachrichtigungseinstellungen:
+      type: object
+      additionalProperties: false
+      required: [standardBenachrichtigungskanaele, empfaenger]
+      properties:
+        standardBenachrichtigungskanaele:
+          description: Der Standard-Benachrichtigungskanal, mindestens einer. Standard EMAIL.
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [EMAIL, PUSH]
+        empfaenger:
+          $ref: "#/components/schemas/Empfaenger"
+    Empfaenger:
+      description: Wohin Benachrichtigungen gehen.
+      type: object
+      additionalProperties: false
+      required: [email, ntfyTopic]
+      properties:
+        email:
+          description: Nötig, wenn EMAIL gewählt ist.
+          type: [string, "null"]
+        ntfyTopic:
+          description: Nötig, wenn PUSH gewählt ist. Buchstaben, Ziffern, - und _, höchstens 64 Zeichen.
+          type: [string, "null"]
+    Absenderdaten:
+      description: Name und Anschrift des Nutzers für das Kündigungsschreiben.
+      type: object
+      additionalProperties: false
+      required: [name, anschrift]
+      properties:
+        name:
+          type: [string, "null"]
+        anschrift:
+          description: Mehrzeilig, z. B. Strasse und PLZ Ort.
+          type: [string, "null"]
     Fehler:
       type: object
       additionalProperties: false

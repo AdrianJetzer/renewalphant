@@ -1,11 +1,11 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Eingabefehler, vertragSpeichern } from '@/api/abfragen';
+import { Eingabefehler, einstellungenAbfrage, vertragSpeichern } from '@/api/abfragen';
 import type { Kuendigungsfrist, Laufzeitmodell, Vertrag, VertragEingabe, Zahlungsintervall } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Feld, Meldung } from '@/components/Feld';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { heuteIso, ZAHLUNGSINTERVALL } from '@/lib/format';
@@ -39,14 +39,14 @@ type Werte = {
   verlaengerungsperiodeMonate: string;
 };
 
-function ausVertrag(v?: Vertrag): Werte {
+function ausVertrag(v: Vertrag | undefined, zeitzone: string | undefined): Werte {
   const modell = v?.laufzeitmodell;
   const automatisch = modell?.art === 'AUTOMATISCHE_VERLAENGERUNG' ? modell : undefined;
   return {
     name: v?.name ?? '',
     anbieter: v?.anbieter ?? '',
     notiz: v?.notiz ?? '',
-    vertragsbeginn: v?.vertragsbeginn ?? heuteIso(),
+    vertragsbeginn: v?.vertragsbeginn ?? heuteIso(zeitzone),
     betrag: v ? v.betrag.toFixed(2) : '',
     zahlungsintervall: v?.zahlungsintervall ?? 'MONATLICH',
     art: modell?.art ?? 'JEDERZEIT_KUENDBAR',
@@ -93,7 +93,8 @@ const zuEingabe = (w: Werte): VertragEingabe => ({
 });
 
 export function VertragFormular({ vertrag }: { vertrag?: Vertrag }) {
-  const [werte, setWerte] = useState(() => ausVertrag(vertrag));
+  const zeitzone = useQuery(einstellungenAbfrage).data?.zeitzone;
+  const [werte, setWerte] = useState(() => ausVertrag(vertrag, zeitzone));
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -224,18 +225,3 @@ export function VertragFormular({ vertrag }: { vertrag?: Vertrag }) {
     </form>
   );
 }
-
-function Feld({ id, label, optional, fehler, children }: { id: string; label: string; optional?: boolean; fehler?: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>
-        {label}
-        {optional && <span className="font-normal text-muted-foreground"> · optional</span>}
-      </Label>
-      {children}
-      <Meldung text={fehler} />
-    </div>
-  );
-}
-
-const Meldung = ({ text }: { text?: string }) => (text ? <p className="text-sm text-destructive">{text}</p> : null);

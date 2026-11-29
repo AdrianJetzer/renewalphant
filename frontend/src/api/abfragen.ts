@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { api, type VertragEingabe } from './client';
+import { api, type Einstellungen, type VertragEingabe } from './client';
 
 /** Die laufenden Verträge (aktiv und gekündigt). */
 export const vertraegeAbfrage = queryOptions({
@@ -83,4 +83,21 @@ export async function anmelden(passwort: string, code: string) {
 
 export async function abmelden() {
   await api.DELETE('/session');
+}
+
+/** Die Einstellungen. Ohne gespeicherte gelten die Standardwerte des Backends. */
+export const einstellungenAbfrage = queryOptions({
+  queryKey: ['einstellungen'],
+  queryFn: async () => {
+    const { data, error } = await api.GET('/einstellungen');
+    if (error || !data) throw new Error('Die Einstellungen konnten nicht geladen werden.');
+    return data;
+  },
+});
+
+export async function einstellungenSpeichern(einstellungen: Einstellungen) {
+  const { data, error, response } = await api.PUT('/einstellungen', { body: einstellungen });
+  if (data) return data;
+  if (error && 'fehler' in error) throw new Eingabefehler(error.fehler);
+  throw new Error(error && 'meldung' in error ? error.meldung : `Speichern fehlgeschlagen (${response.status}).`);
 }

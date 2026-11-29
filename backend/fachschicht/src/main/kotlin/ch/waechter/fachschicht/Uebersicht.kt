@@ -6,14 +6,11 @@ import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import java.math.BigDecimal
 
-/** Vorlaufzeit in Tagen, bis sie aus den Einstellungen kommt. */
-const val VORLAUFZEIT_TAGE = 30
-
 /**
  * Was die Startseite braucht: anstehende Fristen, Ereignisse der nächsten 12 Monate und Kosten.
  * Eine Frist ist ein Ereignis, das ein Kündigungsstichtag oder ein Laufzeitende ist (siehe [Ereignis.Art.istFrist]).
  */
-data class Uebersicht(val fristen: List<Ereignis>, val ereignisse: List<Ereignis>, val kosten: Kosten)
+data class Uebersicht(val heute: LocalDate, val fristen: List<Ereignis>, val ereignisse: List<Ereignis>, val kosten: Kosten)
 
 /** Ein Tag auf dem Zeitstrahl. Ist [art] ein Kündigungsstichtag oder ein Laufzeitende, ist es zugleich eine Frist. */
 data class Ereignis(
@@ -40,12 +37,14 @@ data class Kosten(
     val anzahlAktiv: Int,
 )
 
-fun uebersicht(vertraege: List<Vertrag>, heute: LocalDate, vorlaufzeitTage: Int = VORLAUFZEIT_TAGE): Uebersicht {
+/** Dringend ist eine Frist innerhalb der längsten Vorlaufzeit ihrer Art. */
+fun uebersicht(vertraege: List<Vertrag>, heute: LocalDate, vorlaufzeiten: Vorlaufzeiten = Vorlaufzeiten()): Uebersicht {
     val ausgewertet = vertraege.map { it to it.auswerten(heute) }.filter { (_, a) -> a.status != Status.BEENDET }
-    val alle = ausgewertet.mapNotNull { (v, a) -> v.ereignis(a, heute, vorlaufzeitTage) }
+    val alle = ausgewertet.mapNotNull { (v, a) -> v.ereignis(a, heute, vorlaufzeiten) }
         .sortedWith(compareBy({ it.datum }, { it.vertrag.name }))
     val horizont = heute.plus(12, DateTimeUnit.MONTH)
     return Uebersicht(
+        heute = heute,
         fristen = alle.filter { it.art.istFrist },
         ereignisse = alle.filter { it.datum <= horizont },
         kosten = kosten(ausgewertet.map { (_, a) -> a }),
@@ -53,10 +52,10 @@ fun uebersicht(vertraege: List<Vertrag>, heute: LocalDate, vorlaufzeitTage: Int 
 }
 
 /** Das nächste Ereignis eines nicht beendeten Vertrags: Kündigungstermin, sonst Kündigungsstichtag bzw. Laufzeitende. */
-private fun Vertrag.ereignis(a: Auswertung, heute: LocalDate, vorlaufzeitTage: Int): Ereignis? {
+private fun Vertrag.ereignis(a: Auswertung, heute: LocalDate, vorlaufzeiten: Vorlaufzeiten): Ereignis? {
     fun ereignis(art: Ereignis.Art, datum: LocalDate, verlaengerung: Verlaengerung? = null): Ereignis {
         val tage = heute.daysUntil(datum)
-        return Ereignis(this, art, datum, tage, dringend = art.istFrist && tage <= vorlaufzeitTage, verlaengerung)
+        return Ereignis(this, art, datum, tage, dringend = vorlaufzeiten.dringendBis(art)?.let { tage <= it } == true, verlaengerung)
     }
     val modell = laufzeitmodell
     return when {
@@ -85,4 +84,11 @@ private fun kosten(nichtBeendet: List<Auswertung>): Kosten {
         laufzeitvertraege = summe(nichtBeendet.filter { it.gruppe == Gruppe.LAUFZEITVERTRAG }),
         anzahlAktiv = nichtBeendet.count { it.status == Status.AKTIV },
     )
+}
+
+/** Bis wie viele Tage vor einer Frist dieser Art sie dringend ist; null, wenn das Ereignis keine Frist ist. */
+private fun Vorlaufzeiten.dringendBis(art: Ereignis.Art): Int? = when (art) {
+    Ereignis.Art.KUENDIGUNGSSTICHTAG -> kuendigungserinnerung.maxOrNull()
+    Ereignis.Art.LAUFZEITENDE -> ablaufbenachrichtigung.maxOrNull()
+    Ereignis.Art.KUENDIGUNGSTERMIN -> null
 }

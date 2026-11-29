@@ -1,6 +1,7 @@
 import type { Ereignis, Vertrag, Zahlungsintervall } from '@/api/client';
 
-const ZEITZONE = 'Europe/Zurich';
+/** Bis die Einstellungen geladen sind. */
+export const STANDARD_ZEITZONE = 'Europe/Zurich';
 
 const chfFormat = new Intl.NumberFormat('de-CH', { style: 'currency', currency: 'CHF' });
 const chfRundFormat = new Intl.NumberFormat('de-CH', { style: 'currency', currency: 'CHF', maximumFractionDigits: 0 });
@@ -17,11 +18,11 @@ export const datum = (iso: string) => {
 };
 
 /** „Sonntag, 29. November“ */
-export const wochentagLang = (d: Date) =>
-  new Intl.DateTimeFormat('de-CH', { weekday: 'long', day: 'numeric', month: 'long', timeZone: ZEITZONE }).format(d);
+export const wochentagLang = (d: Date, zeitzone = STANDARD_ZEITZONE) =>
+  new Intl.DateTimeFormat('de-CH', { weekday: 'long', day: 'numeric', month: 'long', timeZone: zeitzone }).format(d);
 
-/** Heute als ISO-Datum in der Zeitzone der App, z. B. für Formular-Vorgaben. */
-export const heuteIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: ZEITZONE }).format(new Date());
+/** Heute als ISO-Datum in der Zeitzone aus den Einstellungen, z. B. für Formular-Vorgaben. */
+export const heuteIso = (zeitzone = STANDARD_ZEITZONE) => new Intl.DateTimeFormat('en-CA', { timeZone: zeitzone }).format(new Date());
 
 /** „13.10.“ */
 export const datumKurz = (iso: string) => datum(iso).slice(0, 6);

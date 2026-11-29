@@ -7,7 +7,6 @@ import { Kostenleiste } from '@/components/Kostenleiste';
 import { Liste } from '@/components/Liste';
 import { Zeitstrahl } from '@/components/Zeitstrahl';
 import { buttonVariants } from '@/components/ui/button';
-import { heuteIso } from '@/lib/format';
 
 /** Startseite nach Variante G (docs/design/startseite.md): Kopfkarte, Zeitstrahl, dann Kosten und Listen. */
 export function Startseite() {
@@ -32,7 +31,7 @@ export function Startseite() {
             {!!u?.ereignisse.length && (
               <section className="mt-16">
                 <h2 className="font-serif text-[34px] leading-none">Die nächsten 12 Monate</h2>
-                <Zeitstrahl ereignisse={u.ereignisse} heute={heuteIso()} />
+                <Zeitstrahl ereignisse={u.ereignisse} heute={u.heute} />
               </section>
             )}
             {u && (

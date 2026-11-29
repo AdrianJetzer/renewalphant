@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { vertragAbfrage } from '@/api/abfragen';
+import { einstellungenAbfrage, vertragAbfrage } from '@/api/abfragen';
 import { Kopf } from '@/components/Kopf';
 import { KuendigungAbschnitt } from '@/components/KuendigungAbschnitt';
 import { VertragFormular } from '@/components/VertragFormular';
@@ -20,9 +20,11 @@ function Rahmen({ titel, children }: { titel: ReactNode; children: ReactNode }) 
 }
 
 export function VertragNeu() {
+  // Der vorgeschlagene Vertragsbeginn ist „heute“ in der Zeitzone aus den Einstellungen, darum erst danach anzeigen.
+  const einstellungen = useQuery(einstellungenAbfrage);
   return (
     <Rahmen titel="Vertrag erfassen">
-      <VertragFormular />
+      {(einstellungen.data || einstellungen.isError) && <VertragFormular />}
     </Rahmen>
   );
 }

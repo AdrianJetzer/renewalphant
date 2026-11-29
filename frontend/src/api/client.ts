@@ -18,3 +18,4 @@ export type Uebersicht = Schemas['Uebersicht'];
 export type Frist = Schemas['Frist'];
 export type Ereignis = Schemas['Ereignis'];
 export type Kosten = Schemas['Kosten'];
+export type Einstellungen = Schemas['Einstellungen'];

@@ -1,6 +1,7 @@
 package ch.waechter.http
 
 import ch.waechter.benachrichtigung.Benachrichtigungskanaele
+import ch.waechter.fachschicht.Einstellungen
 import ch.waechter.fachschicht.Kuendigung
 import ch.waechter.fachschicht.Status
 import ch.waechter.fachschicht.Vertrag
@@ -33,7 +34,6 @@ import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
 import java.nio.file.Path
@@ -51,14 +51,14 @@ class Abhaengigkeiten(
 
 private val eingabeJson = Json { ignoreUnknownKeys = true }
 
-/** Zeitzone für „heute“. Kommt später aus den Einstellungen. */
-private val ZEITZONE = TimeZone.of("Europe/Zurich")
-
 fun Application.vertragsWaechter(abhaengigkeiten: Abhaengigkeiten) {
     val datenbank = Datenbank(abhaengigkeiten.datenbankpfad)
     val vertraege = datenbank.vertraege
     val zugang = Zugang(abhaengigkeiten.uhr, abhaengigkeiten.passwortHash, datenbank.zugang)
-    fun heute(): LocalDate = abhaengigkeiten.uhr.now().toLocalDateTime(ZEITZONE).date
+    val einstellungen = datenbank.einstellungen
+    /** „Heute“ in der Zeitzone aus den Einstellungen. */
+    fun heute(e: Einstellungen): LocalDate = abhaengigkeiten.uhr.now().toLocalDateTime(e.zeitzone).date
+    fun heute(): LocalDate = heute(einstellungen.lesen())
 
     install(ContentNegotiation) { json() }
 
@@ -88,7 +88,21 @@ fun Application.vertragsWaechter(abhaengigkeiten: Abhaengigkeiten) {
         route("/api") {
             nurMitSession(zugang) {
                 get("/uebersicht") {
-                    call.respond(UebersichtAntwort.von(uebersicht(vertraege.alle(), heute())))
+                    val e = einstellungen.lesen()
+                    call.respond(UebersichtAntwort.von(uebersicht(vertraege.alle(), heute(e), e.vorlaufzeiten)))
+                }
+                route("/einstellungen") {
+                    get { call.respond(EinstellungenJson.von(einstellungen.lesen())) }
+                    put {
+                        val eingabe = call.eingabeLesen<EinstellungenJson>() ?: return@put
+                        when (val ergebnis = eingabe.pruefen()) {
+                            is Einstellungspruefung.Ungueltig -> call.ungueltig(ergebnis.fehler)
+                            is Einstellungspruefung.Gueltig -> {
+                                einstellungen.speichern(ergebnis.einstellungen)
+                                call.respond(EinstellungenJson.von(ergebnis.einstellungen))
+                            }
+                        }
+                    }
                 }
                 vertragsRouten(vertraege, ::heute)
             }

@@ -69,7 +69,7 @@ Ein Tag, bis zu dem der Nutzer handeln oder entscheiden sollte: der Kündigungss
 _Avoid_: Deadline, Termin
 
 **Dringend**:
-Eine Frist ist dringend, wenn sie innerhalb der Vorlaufzeit liegt. Die Startseite hebt sie violett hervor.
+Eine Frist ist dringend, wenn sie innerhalb der längsten Vorlaufzeit ihrer Art liegt: bei einem Kündigungsstichtag der für die Kündigungserinnerung, bei einem Laufzeitende der für die Ablaufbenachrichtigung. Die Startseite hebt sie violett hervor.
 
 **Ereignis**:
 Ein Tag auf dem Zeitstrahl der Startseite: eine Frist oder der Kündigungstermin eines gekündigten Vertrags. Pro Vertrag zeigt sie nur das nächste, damit monatlich verlängerte Verträge den Zeitstrahl nicht füllen.
@@ -136,7 +136,7 @@ Der Weg, auf dem eine Benachrichtigung den Nutzer erreicht: E-Mail oder Push. F�
 _Avoid_: Kanal (ohne Zusatz), Notification-Channel
 
 **Vorlaufzeit**:
-Wie viele Tage vor dem Kündigungsstichtag oder dem Laufzeitende eine Benachrichtigung verschickt wird. Sie gilt gleich für alle Verträge.
+Wie viele Tage vor dem Kündigungsstichtag oder dem Laufzeitende eine Benachrichtigung verschickt wird. Es kann mehrere geben, je eine Benachrichtigung (Standard: 30 und 7 Tage vor dem Kündigungsstichtag, 30 Tage vor dem Laufzeitende). Sie gelten gleich für alle Verträge.
 _Avoid_: Vorwarnzeit, Offset
 
 ### Zugang
@@ -166,6 +166,19 @@ _Avoid_: Rate-Limit, Lockout
 **Einstellungen**:
 Die vom Nutzer änderbaren Vorgaben, die für alle Verträge gelten: Zeitzone, Versandzeit, Vorlaufzeiten, Standard-Benachrichtigungskanal, Empfänger und Absenderdaten für das Kündigungsschreiben. Zugangsdaten und Geheimnisse gehören nicht dazu.
 _Avoid_: Settings, Konfiguration
+
+**Zeitzone**:
+Bestimmt, welcher Tag für die App „heute“ ist, und damit alle Fristen, Tage und Status. Standard ist Europe/Zurich.
+
+**Versandzeit**:
+Die Uhrzeit in der Zeitzone, zu der die App fällige Benachrichtigungen verschickt. Standard ist 08:00.
+
+**Standard-Benachrichtigungskanal**:
+Die Auswahl an Benachrichtigungskanälen, die für alle Verträge gilt, solange ein Vertrag sie nicht überschreibt. Mindestens einer, Standard ist E-Mail.
+_Avoid_: Standardkanal
+
+**Empfänger**:
+Wohin Benachrichtigungen gehen: eine E-Mail-Adresse und ein ntfy-Topic für Push.
 
 **Absenderdaten**:
 Name und Anschrift des Nutzers, die als Absender im Kündigungsschreiben stehen.
