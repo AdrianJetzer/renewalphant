@@ -1,2 +1,10 @@
 node_modules/
 dist/
+.DS_Store
+
+# Backend
+backend/.gradle/
+backend/.kotlin/
+backend/**/build/
+backend/build/
+backend/http/daten/

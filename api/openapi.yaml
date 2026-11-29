@@ -1,0 +1,43 @@
+openapi: 3.1.0
+info:
+  title: Vertrags-Wächter
+  version: 0.1.0
+  description: |
+    API-Vertrag zwischen Backend und Frontend des Vertrags-Wächters.
+    Diese Datei ist handgeschrieben und das Original (ADR-0001).
+    Fachbegriffe folgen dem GLOSSARY.md (ADR-0004).
+servers:
+  - url: /api
+paths:
+  /vertraege:
+    get:
+      operationId: vertraegeAuflisten
+      summary: Alle Verträge
+      responses:
+        "200":
+          description: Die erfassten Verträge.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Vertrag"
+components:
+  schemas:
+    Vertrag:
+      description: |
+        Platzhalter. Die vollständige Form (Laufzeitmodell, Betrag, abgeleitete Felder)
+        kommt mit dem Erfassen von Verträgen hinzu.
+      type: object
+      additionalProperties: false
+      required: [id, name, anbieter]
+      properties:
+        id:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          minLength: 1
+        anbieter:
+          type: string
+          minLength: 1

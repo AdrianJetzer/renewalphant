@@ -1,0 +1,92 @@
+@import "tailwindcss";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+
+/* Gestaltung nach docs/design/startseite.md: Papier, Violett als Akzent, hell und dunkel je nach System. */
+:root {
+  --radius: 0.75rem;
+  --background: #f6f3ee;
+  --foreground: #1c1917;
+  --card: #ffffff;
+  --card-foreground: #1c1917;
+  --popover: #ffffff;
+  --popover-foreground: #1c1917;
+  --primary: #7c3aed;
+  --primary-foreground: #ffffff;
+  --secondary: #ece7df;
+  --secondary-foreground: #1c1917;
+  --muted: #ece7df;
+  --muted-foreground: #78716c;
+  --accent: #ede9fe;
+  --accent-foreground: #4c1d95;
+  --destructive: #dc2626;
+  --border: rgb(28 25 23 / 0.1);
+  --input: rgb(28 25 23 / 0.15);
+  --ring: #8b5cf6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #121016;
+    --foreground: #ece8f2;
+    --card: #1b1820;
+    --card-foreground: #ece8f2;
+    --popover: #1b1820;
+    --popover-foreground: #ece8f2;
+    --primary: #a78bfa;
+    --primary-foreground: #121016;
+    --secondary: #24202b;
+    --secondary-foreground: #ece8f2;
+    --muted: #24202b;
+    --muted-foreground: #a8a29e;
+    --accent: #2e2540;
+    --accent-foreground: #ddd6fe;
+    --destructive: #f87171;
+    --border: rgb(255 255 255 / 0.1);
+    --input: rgb(255 255 255 / 0.15);
+    --ring: #a78bfa;
+  }
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  @apply bg-background font-sans text-foreground antialiased;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
