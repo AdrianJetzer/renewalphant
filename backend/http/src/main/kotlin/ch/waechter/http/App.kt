@@ -15,7 +15,15 @@ import ch.waechter.fachschicht.kuendigungsterminVorschlag
 import ch.waechter.fachschicht.uebersicht
 import ch.waechter.fachschicht.vertragsbeginnVerstoss
 import ch.waechter.persistenz.Datenbank
+import ch.waechter.persistenz.EinstellungenRepository
 import ch.waechter.persistenz.VertragRepository
+import ch.waechter.fachschicht.kuendigungsschreiben
+import io.ktor.http.ContentDisposition
+import io.ktor.http.ContentType
+import io.ktor.http.withCharset
+import io.ktor.server.request.acceptItems
+import io.ktor.server.response.respondBytes
+import io.ktor.server.response.respondText
 import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.routing.RouteSelector
 import io.ktor.server.routing.RouteSelectorEvaluation
@@ -131,16 +139,36 @@ fun Application.vertragsWaechter(abhaengigkeiten: Abhaengigkeiten): Benachrichti
                         }
                     }
                 }
-                vertragsRouten(vertraege, ::heute)
+                vertragsRouten(vertraege, einstellungen, ::heute)
             }
         }
     }
     return lauf
 }
 
-private fun Route.vertragsRouten(vertraege: VertragRepository, heute: () -> LocalDate) {
+private fun Route.vertragsRouten(vertraege: VertragRepository, einstellungen: EinstellungenRepository, heute: () -> LocalDate) {
     fun antwort(v: Vertrag) = VertragAntwort.von(v, heute())
     route("/vertraege") {
+        get("/{id}/kuendigungsschreiben") {
+            // Fehler gehen als JSON hinaus, auch wenn der Client nur PDF oder Text annimmt; sonst machte Ktor daraus 406.
+            val vertrag = vertraege.finden(call.parameters["id"]!!)
+                ?: return@get call.fehlerAlsJson(HttpStatusCode.NotFound, "Diesen Vertrag gibt es nicht.")
+            if (vertrag.auswerten(heute()).status == Status.BEENDET) {
+                return@get call.fehlerAlsJson(HttpStatusCode.Conflict, "Ein beendeter Vertrag lässt sich nicht mehr kündigen.")
+            }
+            val schreiben = vertrag.kuendigungsschreiben(einstellungen.lesen().absenderdaten, heute())
+                ?: return@get call.fehlerAlsJson(
+                    HttpStatusCode.UnprocessableEntity,
+                    "Für das Kündigungsschreiben fehlen deine Absenderdaten. Bitte Name und Anschrift in den Einstellungen erfassen.",
+                )
+            if (call.willText()) {
+                call.respondText(schreiben.alsText(), ContentType.Text.Plain.withCharset(Charsets.UTF_8))
+            } else {
+                val datei = "Kuendigung-${dateiname(vertrag.name)}.pdf"
+                call.response.header(HttpHeaders.ContentDisposition, ContentDisposition.Attachment.withParameter(ContentDisposition.Parameters.FileName, datei).toString())
+                call.respondBytes(schreiben.alsPdf(), ContentType.Application.Pdf)
+            }
+        }
         get {
             val filter = call.request.queryParameters.getAll("status")
                 ?.map { name -> Status.entries.firstOrNull { it.name == name } ?: return@get call.unbekannterStatus(name) }
@@ -220,6 +248,29 @@ private val TEST_BENACHRICHTIGUNG_TEXTE = mapOf(
     Benachrichtigungskanalart.EMAIL to TestBenachrichtigungTexte("eine E-Mail-Adresse", "Die E-Mail liess sich nicht verschicken"),
     Benachrichtigungskanalart.PUSH to TestBenachrichtigungTexte("ein ntfy-Topic", "Die Push-Benachrichtigung liess sich nicht verschicken"),
 )
+
+private suspend fun ApplicationCall.fehlerAlsJson(status: HttpStatusCode, meldung: String) =
+    respondText(Json.encodeToString(Fehler(meldung)), ContentType.Application.Json, status)
+
+/**
+ * Text nur auf ausdrücklichen Wunsch: wenn text/plain angefragt ist und lieber als ein PDF, wobei application/pdf,
+ * application/ * und * / * für das PDF zählen. Ohne Accept-Kopfzeile oder bei Gleichstand gibt es das PDF.
+ */
+private fun ApplicationCall.willText(): Boolean {
+    val angefragt = request.acceptItems().groupBy({ it.value.lowercase() }, { it.quality }).mapValues { (_, q) -> q.max() }
+    val text = angefragt["text/plain"] ?: 0.0
+    val pdf = listOf("application/pdf", "application/*", "*/*").maxOf { angefragt[it] ?: 0.0 }
+    return text > 0.0 && text > pdf
+}
+
+/** Ein Dateiname nur aus ASCII-Buchstaben, Ziffern und Bindestrichen: „Café Straße Zürich“ → „Cafe-Strasse-Zuerich“. */
+private fun dateiname(name: String): String {
+    val umschrieben = name
+        .replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("Ä", "Ae").replace("Ö", "Oe").replace("Ü", "Ue").replace("ß", "ss")
+    // Übrige Akzente abstreifen: „é“ → „e“.
+    val ohneAkzente = java.text.Normalizer.normalize(umschrieben, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+    return ohneAkzente.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-').ifEmpty { "Vertrag" }
+}
 
 private const val SESSION_COOKIE = "session"
 

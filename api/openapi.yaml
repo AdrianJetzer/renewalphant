@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Vertrags-Wächter
-  version: 0.9.0
+  version: 0.10.0
   description: |
     API-Vertrag zwischen Backend und Frontend des Vertrags-Wächters.
     Diese Datei ist handgeschrieben und das Original (ADR-0001).
@@ -187,6 +187,47 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Uebersicht"
+  /vertraege/{id}/kuendigungsschreiben:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: kuendigungsschreibenErzeugen
+      summary: Das Kündigungsschreiben als PDF oder als Text
+      description: |
+        Per Content-Negotiation: `Accept: text/plain` liefert den kopierbaren Text, sonst ein PDF.
+        Die App speichert das Schreiben nicht.
+      responses:
+        "401":
+          $ref: "#/components/responses/NichtAngemeldet"
+        "200":
+          description: Das Kündigungsschreiben.
+          headers:
+            Content-Disposition:
+              description: Dateiname für das PDF.
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            text/plain:
+              schema:
+                type: string
+        "404":
+          $ref: "#/components/responses/NichtGefunden"
+        "409":
+          $ref: "#/components/responses/FalscherStatus"
+        "422":
+          description: Die Absenderdaten fehlen; sie werden in den Einstellungen erfasst.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
   /einstellungen:
     get:
       operationId: einstellungenLesen
@@ -350,6 +391,8 @@ components:
         - betrag
         - zahlungsintervall
         - laufzeitmodell
+        - vertragsnummer
+        - kuendigungsadresse
         - benachrichtigungskanaele
         - kuendigung
         - gruppe
@@ -383,6 +426,14 @@ components:
           $ref: "#/components/schemas/Zahlungsintervall"
         laufzeitmodell:
           $ref: "#/components/schemas/Laufzeitmodell"
+        vertragsnummer:
+          description: Unter welcher Nummer der Anbieter den Vertrag führt. Steht im Kündigungsschreiben.
+          type: [string, "null"]
+        kuendigungsadresse:
+          description: Wohin die Kündigung gehen muss. null, wenn nichts erfasst ist.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Kuendigungsadresse"
         benachrichtigungskanaele:
           description: |
             Überschreibt für diesen Vertrag den Standard-Benachrichtigungskanal. null heisst Standard aus den Einstellungen.
@@ -505,6 +556,17 @@ components:
       type: integer
       minimum: 1
       maximum: 1200
+    Kuendigungsadresse:
+      description: Postanschrift und/oder E-Mail-Adresse beim Anbieter, mindestens eins von beiden.
+      type: object
+      additionalProperties: false
+      required: [post, email]
+      properties:
+        post:
+          description: Mehrzeilig, z. B. Firma, Strasse, PLZ Ort.
+          type: [string, "null"]
+        email:
+          type: [string, "null"]
     Kuendigung:
       type: object
       additionalProperties: false

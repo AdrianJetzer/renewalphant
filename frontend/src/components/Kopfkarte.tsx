@@ -69,11 +69,19 @@ function Fokus({ frist }: { frist: Frist }) {
       </p>
       {verlaengerung && frist.dringend && (
         <div className="mt-7 flex flex-wrap gap-3">
-          {/* „Kündigungsschreiben erzeugen“ kommt mit dem Ticket Kündigungsschreiben. */}
           <Link
             to="/vertraege/$id"
             params={{ id: frist.vertragId }}
+            search={{ schreiben: true }}
             className="rounded-full bg-violet-500 px-5 py-3 text-sm font-semibold text-white shadow-[0_6px_24px_-6px_rgba(139,92,246,0.7)] transition hover:-translate-y-0.5 hover:bg-violet-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400"
+          >
+            Kündigungsschreiben erzeugen
+          </Link>
+          <Link
+            to="/vertraege/$id"
+            params={{ id: frist.vertragId }}
+            search={{ kuendigen: true }}
+            className="rounded-full border border-white/20 px-5 py-3 text-sm font-semibold transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400"
           >
             Kündigung erfassen
           </Link>

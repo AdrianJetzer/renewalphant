@@ -2,6 +2,7 @@ package ch.waechter.http
 
 import ch.waechter.fachschicht.Benachrichtigungskanalart
 import ch.waechter.fachschicht.Gruppe
+import ch.waechter.fachschicht.Kuendigungsadresse
 import ch.waechter.fachschicht.Kuendigungsfrist
 import ch.waechter.fachschicht.Laufzeitmodell
 import ch.waechter.fachschicht.Status
@@ -41,6 +42,8 @@ data class VertragAntwort(
     @Serializable(with = FrankenSerializer::class) val betrag: BigDecimal,
     val zahlungsintervall: Zahlungsintervall,
     val laufzeitmodell: LaufzeitmodellAntwort,
+    val vertragsnummer: String?,
+    val kuendigungsadresse: KuendigungsadresseJson?,
     val benachrichtigungskanaele: List<Benachrichtigungskanalart>?,
     val kuendigung: KuendigungAntwort?,
     val gruppe: Gruppe,
@@ -62,6 +65,8 @@ data class VertragAntwort(
                 betrag = v.betrag,
                 zahlungsintervall = v.zahlungsintervall,
                 laufzeitmodell = LaufzeitmodellAntwort.von(v.laufzeitmodell),
+                vertragsnummer = v.vertragsnummer,
+                kuendigungsadresse = v.kuendigungsadresse?.let { KuendigungsadresseJson(it.post, it.email) },
                 // In fester Reihenfolge, damit die Antwort nicht von der Eingabe abhängt.
                 benachrichtigungskanaele = v.benachrichtigungskanaele?.sorted(),
                 kuendigung = v.kuendigung?.let { KuendigungAntwort(it.kuendigungstermin) },
@@ -134,7 +139,13 @@ data class VertragEingabe(
     val laufzeitmodell: LaufzeitmodellEingabe? = null,
     /** Fehlt oder null: Standard aus den Einstellungen. Roh gelesen, damit ein falscher Typ eine Meldung ergibt statt 400. */
     val benachrichtigungskanaele: JsonElement? = null,
+    val vertragsnummer: String? = null,
+    val kuendigungsadresse: KuendigungsadresseJson? = null,
 )
+
+/** Die Kündigungsadresse in Antwort und Eingabe. Sind beide leer, gilt sie als nicht erfasst. */
+@Serializable
+data class KuendigungsadresseJson(val post: String? = null, val email: String? = null)
 
 @Serializable
 data class LaufzeitmodellEingabe(
@@ -202,6 +213,13 @@ fun VertragEingabe.pruefen(id: String): Pruefergebnis {
         else -> null.also { fehler["benachrichtigungskanaele"] = "Bitte eine Auswahl an Benachrichtigungskanälen angeben." }
     }
 
+    val kuendigungsadresse = kuendigungsadresse?.let { k ->
+        val post = k.post.ohneLeerraum()
+        val email = k.email.ohneLeerraum()
+        if (email != null && !EMAIL.matches(email)) fehler["kuendigungsadresse.email"] = "Das ist keine gültige E-Mail-Adresse."
+        Kuendigungsadresse.aus(post, email)
+    }
+
     if (fehler.isNotEmpty() || name == null || anbieter == null || vertragsbeginn == null ||
         betrag == null || zahlungsintervall == null || laufzeitmodell == null
     ) {
@@ -215,6 +233,8 @@ fun VertragEingabe.pruefen(id: String): Pruefergebnis {
             anbieter = anbieter,
             notiz = notiz?.trim()?.takeIf { it.isNotEmpty() },
             benachrichtigungskanaele = benachrichtigungskanaele,
+            vertragsnummer = vertragsnummer.ohneLeerraum(),
+            kuendigungsadresse = kuendigungsadresse,
             vertragsbeginn = vertragsbeginn,
             betrag = betrag,
             zahlungsintervall = zahlungsintervall,

@@ -108,3 +108,27 @@ export async function testBenachrichtigungSenden(benachrichtigungskanal: Benachr
   if (response.ok) return;
   throw new Error(error && 'meldung' in error ? error.meldung : `Senden fehlgeschlagen (${response.status}).`);
 }
+
+/** Die Absenderdaten fehlen: Das Kündigungsschreiben braucht zuerst Name und Anschrift in den Einstellungen. */
+export class AbsenderdatenFehlen extends Error {}
+
+async function kuendigungsschreiben<T extends 'text' | 'blob'>(id: string, accept: string, parseAs: T) {
+  const { data, error, response } = await api.GET('/vertraege/{id}/kuendigungsschreiben', {
+    params: { path: { id } },
+    headers: { Accept: accept },
+    parseAs,
+  });
+  if (response.ok && data !== undefined) return { data, response };
+  const meldung = typeof error === 'object' && error && 'meldung' in error ? String(error.meldung) : `Erzeugen fehlgeschlagen (${response.status}).`;
+  throw response.status === 422 ? new AbsenderdatenFehlen(meldung) : new Error(meldung);
+}
+
+/** Das Kündigungsschreiben als kopierbarer Text. */
+export const kuendigungsschreibenText = async (id: string) => (await kuendigungsschreiben(id, 'text/plain', 'text')).data as string;
+
+/** Das Kündigungsschreiben als PDF, mit dem Dateinamen, den das Backend vorschlägt. */
+export async function kuendigungsschreibenPdf(id: string) {
+  const { data, response } = await kuendigungsschreiben(id, 'application/pdf', 'blob');
+  const dateiname = /filename="?([^";]+)"?/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? 'Kuendigung.pdf';
+  return { pdf: data as Blob, dateiname };
+}

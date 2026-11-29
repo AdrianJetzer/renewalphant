@@ -17,7 +17,22 @@ data class Vertrag(
     val kuendigung: Kuendigung? = null,
     /** Überschreibt den Standard-Benachrichtigungskanal für diesen Vertrag; null heisst Standard aus den Einstellungen. */
     val benachrichtigungskanaele: Set<Benachrichtigungskanalart>? = null,
+    /** Unter welcher Nummer der Anbieter den Vertrag führt. */
+    val vertragsnummer: String? = null,
+    val kuendigungsadresse: Kuendigungsadresse? = null,
 )
+
+/** Wohin die Kündigung beim Anbieter gehen muss: Postanschrift (mehrzeilig) und/oder E-Mail-Adresse, mindestens eins. */
+data class Kuendigungsadresse(val post: String?, val email: String?) {
+    init {
+        require(post != null || email != null) { "Eine Kündigungsadresse braucht eine Postanschrift oder eine E-Mail-Adresse." }
+    }
+
+    companion object {
+        /** Sind beide leer, ist keine Kündigungsadresse erfasst. */
+        fun aus(post: String?, email: String?): Kuendigungsadresse? = if (post == null && email == null) null else Kuendigungsadresse(post, email)
+    }
+}
 
 /** Die erfasste Tatsache, dass der Nutzer gekündigt hat. Ob rechtzeitig, prüft die App nicht. */
 data class Kuendigung(val kuendigungstermin: LocalDate)

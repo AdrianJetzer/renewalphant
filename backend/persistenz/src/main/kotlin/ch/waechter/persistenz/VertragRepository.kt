@@ -2,6 +2,7 @@ package ch.waechter.persistenz
 
 import ch.waechter.fachschicht.Benachrichtigungskanalart
 import ch.waechter.fachschicht.Kuendigung
+import ch.waechter.fachschicht.Kuendigungsadresse
 import ch.waechter.fachschicht.Kuendigungsfrist
 import ch.waechter.fachschicht.Laufzeitmodell
 import ch.waechter.fachschicht.Vertrag
@@ -33,6 +34,9 @@ private object VertragTabelle : Table("vertrag") {
     val verlaengerungsperiodeMonate = integer("verlaengerungsperiode_monate").nullable()
     val kuendigungstermin = text("kuendigungstermin").nullable()
     val benachrichtigungskanaele = text("benachrichtigungskanaele").nullable()
+    val vertragsnummer = text("vertragsnummer").nullable()
+    val kuendigungsadressePost = text("kuendigungsadresse_post").nullable()
+    val kuendigungsadresseEmail = text("kuendigungsadresse_email").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -85,6 +89,9 @@ private fun UpdateBuilder<*>.fakten(v: Vertrag) {
     this[VertragTabelle.verlaengerungsperiodeMonate] = automatisch?.verlaengerungsperiodeMonate
     this[VertragTabelle.kuendigungstermin] = v.kuendigung?.kuendigungstermin?.toString()
     this[VertragTabelle.benachrichtigungskanaele] = v.benachrichtigungskanaele?.joinToString(",") { it.name }
+    this[VertragTabelle.vertragsnummer] = v.vertragsnummer
+    this[VertragTabelle.kuendigungsadressePost] = v.kuendigungsadresse?.post
+    this[VertragTabelle.kuendigungsadresseEmail] = v.kuendigungsadresse?.email
 }
 
 private fun ResultRow.zuVertrag() = Vertrag(
@@ -98,6 +105,8 @@ private fun ResultRow.zuVertrag() = Vertrag(
     laufzeitmodell = zuLaufzeitmodell(),
     kuendigung = this[VertragTabelle.kuendigungstermin]?.let { Kuendigung(LocalDate.parse(it)) },
     benachrichtigungskanaele = this[VertragTabelle.benachrichtigungskanaele]?.split(',')?.map(Benachrichtigungskanalart::valueOf)?.toSet(),
+    vertragsnummer = this[VertragTabelle.vertragsnummer],
+    kuendigungsadresse = Kuendigungsadresse.aus(this[VertragTabelle.kuendigungsadressePost], this[VertragTabelle.kuendigungsadresseEmail]),
 )
 
 private fun ResultRow.zuLaufzeitmodell(): Laufzeitmodell = when (val art = this[VertragTabelle.laufzeitmodell]) {

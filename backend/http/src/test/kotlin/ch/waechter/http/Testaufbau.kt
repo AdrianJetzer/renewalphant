@@ -13,7 +13,7 @@ import com.atlassian.oai.validator.model.SimpleResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -57,7 +57,7 @@ class AufzeichnenderBenachrichtigungskanal : Benachrichtigungskanal {
     }
 }
 
-class Antwort(val status: HttpStatusCode, val text: String, val location: String?, val kopfzeilen: io.ktor.http.Headers) {
+class Antwort(val status: HttpStatusCode, val text: String, val location: String?, val kopfzeilen: io.ktor.http.Headers, val rohdaten: ByteArray) {
     fun json(): JsonElement = Json.parseToJsonElement(text)
     fun objekt(): JsonObject = json().jsonObject
 }
@@ -89,6 +89,8 @@ class WaechterTest(
     }
 
     suspend fun get(pfad: String): Antwort = senden(HttpMethod.Get, pfad)
+    /** GET mit Accept-Kopfzeile, etwa für Content-Negotiation zwischen PDF und Text. */
+    suspend fun get(pfad: String, accept: String): Antwort = senden(HttpMethod.Get, pfad, accept = accept)
     suspend fun post(pfad: String, inhalt: JsonElement): Antwort = senden(HttpMethod.Post, pfad, inhalt.toString())
     suspend fun put(pfad: String, inhalt: JsonElement): Antwort = senden(HttpMethod.Put, pfad, inhalt.toString())
     suspend fun post(pfad: String, rohtext: String): Antwort = senden(HttpMethod.Post, pfad, rohtext)
@@ -99,22 +101,24 @@ class WaechterTest(
         session?.let { header(HttpHeaders.Cookie, "session=$it") }
     }.status
 
-    private suspend fun senden(methode: HttpMethod, pfad: String, inhalt: String? = null): Antwort {
+    private suspend fun senden(methode: HttpMethod, pfad: String, inhalt: String? = null, accept: String? = null): Antwort {
         val url = "/api$pfad"
         val antwort = client.request(url) {
             method = methode
             session?.let { header(HttpHeaders.Cookie, "session=$it") }
+            accept?.let { header(HttpHeaders.Accept, it) }
             if (inhalt != null) {
                 contentType(ContentType.Application.Json)
                 setBody(inhalt)
             }
         }
-        val text = antwort.bodyAsText()
+        val rohdaten = antwort.bodyAsBytes()
+        val text = rohdaten.decodeToString()
         gegenSpecPruefen(methode, url, antwort.status, antwort.headers["Content-Type"], text)
         antwort.headers.getAll(HttpHeaders.SetCookie).orEmpty().map(::parseServerSetCookieHeader).filter { it.name == "session" }.forEach {
             session = it.value.takeIf { wert -> wert.isNotEmpty() && it.maxAge != 0 }
         }
-        return Antwort(antwort.status, text, antwort.headers["Location"], antwort.headers)
+        return Antwort(antwort.status, text, antwort.headers["Location"], antwort.headers, rohdaten)
     }
 }
 

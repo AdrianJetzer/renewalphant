@@ -8,10 +8,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { kurzinfo } from '@/lib/format';
 
-/** Kündigung erfassen, mit vorgeschlagenem Termin, oder zurücknehmen. */
-export function KuendigungAbschnitt({ vertrag }: { vertrag: Vertrag }) {
+/**
+ * Kündigung erfassen, mit vorgeschlagenem Termin, oder zurücknehmen.
+ * Ob das Formular offen ist, bestimmt die Vertragsseite, damit auch das Kündigungsschreiben es öffnen kann.
+ */
+export function KuendigungAbschnitt({ vertrag, offen, setOffen }: { vertrag: Vertrag; offen: boolean; setOffen: (offen: boolean) => void }) {
   const queryClient = useQueryClient();
-  const [offen, setOffen] = useState(false);
   // Bei Laufzeitverträgen ist das aktuelle Laufzeitende der Vorschlag, eine Subscription hat keinen.
   const [termin, setTermin] = useState(vertrag.laufzeitende ?? '');
 

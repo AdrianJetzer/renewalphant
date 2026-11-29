@@ -47,7 +47,7 @@ data class EmpfaengerJson(val email: String? = null, val ntfyTopic: String? = nu
 data class AbsenderdatenJson(val name: String? = null, val anschrift: String? = null)
 
 private val VERSANDZEIT = Regex("^([01][0-9]|2[0-3]):[0-5][0-9]$")
-private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+internal val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
 private val NTFY_TOPIC = Regex("^[A-Za-z0-9_-]{1,64}$")
 private const val HOECHSTE_VORLAUFZEIT = 365
 
@@ -123,7 +123,7 @@ fun benachrichtigungskanalauswahl(namen: List<String>, wennLeer: String): Result
     return Result.failure(IllegalArgumentException(meldung))
 }
 
-private fun String?.ohneLeerraum() = this?.trim()?.takeIf { it.isNotEmpty() }
+internal fun String?.ohneLeerraum() = this?.trim()?.takeIf { it.isNotEmpty() }
 
 /** Über welchen Benachrichtigungskanal die Test-Benachrichtigung gehen soll. */
 @Serializable

@@ -14,9 +14,15 @@ const vertragNeu = createRoute({ getParentRoute: () => wurzel, path: '/vertraege
 const vertragBearbeiten = createRoute({
   getParentRoute: () => wurzel,
   path: '/vertraege/$id',
+  // Aus der Kopfkarte: ?schreiben erzeugt gleich das Kündigungsschreiben, ?kuendigen öffnet das Formular für die Kündigung.
+  validateSearch: (suche: Record<string, unknown>): { schreiben?: boolean; kuendigen?: boolean } => ({
+    ...(suche.schreiben ? { schreiben: true } : {}),
+    ...(suche.kuendigen ? { kuendigen: true } : {}),
+  }),
   component: function Seite() {
     const { id } = vertragBearbeiten.useParams();
-    return <VertragBearbeiten id={id} />;
+    const { schreiben, kuendigen } = vertragBearbeiten.useSearch();
+    return <VertragBearbeiten id={id} schreiben={!!schreiben} kuendigen={!!kuendigen} />;
   },
 });
 

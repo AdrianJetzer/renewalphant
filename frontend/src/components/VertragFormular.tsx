@@ -54,6 +54,9 @@ type Werte = {
   kuendigungsfristEinheit: Kuendigungsfrist['einheit'];
   verlaengerungsperiodeMonate: string;
   benachrichtigung: Benachrichtigungswahl;
+  vertragsnummer: string;
+  kuendigungsadressePost: string;
+  kuendigungsadresseEmail: string;
 };
 
 function ausVertrag(v: Vertrag | undefined, zeitzone: string | undefined): Werte {
@@ -72,6 +75,9 @@ function ausVertrag(v: Vertrag | undefined, zeitzone: string | undefined): Werte
     kuendigungsfristEinheit: automatisch?.kuendigungsfrist.einheit ?? 'MONATE',
     verlaengerungsperiodeMonate: String(automatisch?.verlaengerungsperiodeMonate ?? 12),
     benachrichtigung: wahlAus(v?.benachrichtigungskanaele),
+    vertragsnummer: v?.vertragsnummer ?? '',
+    kuendigungsadressePost: v?.kuendigungsadresse?.post ?? '',
+    kuendigungsadresseEmail: v?.kuendigungsadresse?.email ?? '',
   };
 }
 
@@ -109,6 +115,12 @@ const zuEingabe = (w: Werte): VertragEingabe => ({
   zahlungsintervall: w.zahlungsintervall,
   laufzeitmodell: laufzeitmodell(w),
   benachrichtigungskanaele: BENACHRICHTIGUNGSWAHL.find((b) => b.wahl === w.benachrichtigung)!.benachrichtigungskanaele,
+  vertragsnummer: w.vertragsnummer.trim() || null,
+  // Beide leer heisst: keine Kündigungsadresse erfasst.
+  kuendigungsadresse:
+    w.kuendigungsadressePost.trim() || w.kuendigungsadresseEmail.trim()
+      ? { post: w.kuendigungsadressePost.trim() || null, email: w.kuendigungsadresseEmail.trim() || null }
+      : null,
 });
 
 export function VertragFormular({ vertrag }: { vertrag?: Vertrag }) {
@@ -257,6 +269,36 @@ export function VertragFormular({ vertrag }: { vertrag?: Vertrag }) {
           />
         </fieldset>
       )}
+
+      <fieldset className="grid gap-6">
+        <legend className="mb-2 text-sm font-medium">
+          Für das Kündigungsschreiben <span className="font-normal text-muted-foreground">· optional</span>
+        </legend>
+        <Feld id="vertragsnummer" label="Vertragsnummer" hinweis="Kunden-, Policen- oder Mitgliedsnummer beim Anbieter" fehler={fehler.vertragsnummer}>
+          <Input id="vertragsnummer" autoComplete="off" value={werte.vertragsnummer} onChange={setzen('vertragsnummer')} />
+        </Feld>
+        <div className="grid gap-6 sm:grid-cols-2">
+          <Feld id="kuendigungsadressePost" label="Kündigungsadresse" fehler={fehler['kuendigungsadresse.post']}>
+            <Textarea
+              id="kuendigungsadressePost"
+              rows={4}
+              value={werte.kuendigungsadressePost}
+              onChange={setzen('kuendigungsadressePost')}
+              placeholder={'Firma\nStrasse Nr.\nPLZ Ort'}
+            />
+          </Feld>
+          <Feld id="kuendigungsadresseEmail" label="Kündigung per E-Mail an" fehler={fehler['kuendigungsadresse.email']}>
+            <Input
+              id="kuendigungsadresseEmail"
+              type="email"
+              autoComplete="off"
+              value={werte.kuendigungsadresseEmail}
+              onChange={setzen('kuendigungsadresseEmail')}
+              aria-invalid={!!fehler['kuendigungsadresse.email']}
+            />
+          </Feld>
+        </div>
+      </fieldset>
 
       <Feld id="notiz" label="Notiz" optional fehler={fehler.notiz}>
         <Textarea id="notiz" value={werte.notiz} onChange={setzen('notiz')} />

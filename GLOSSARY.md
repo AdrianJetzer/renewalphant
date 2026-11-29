@@ -86,6 +86,10 @@ _Avoid_: Vertragspartner, Provider, Firma
 **Kündigungsadresse**:
 Die Postanschrift und/oder E-Mail-Adresse, an die eine Kündigung beim Anbieter gehen muss.
 
+**Vertragsnummer**:
+Die Nummer, unter der der Anbieter den Vertrag führt (Kundennummer, Policennummer o. Ä.). Optional; steht im Kündigungsschreiben.
+_Avoid_: Kundennummer (als Feldname), Referenz
+
 ### Kosten
 
 **Betrag**:
@@ -106,7 +110,7 @@ _Avoid_: monatliche Belastung, Fixkosten
 Die vom Nutzer erfasste Tatsache, dass er einen Vertrag gekündigt hat, samt Kündigungstermin. Ob die Kündigung rechtzeitig beim Anbieter eingegangen ist, prüft die App nicht.
 
 **Kündigungsschreiben**:
-Ein von der App erzeugter, versandfertiger Kündigungstext für einen Vertrag, als PDF oder als Text. Der Nutzer verschickt es selbst, und die App speichert es nicht.
+Ein von der App erzeugter, versandfertiger Kündigungstext für einen Vertrag, als PDF oder als Text. Er kündigt fristgerecht zum erfassten Kündigungstermin, sonst zum Laufzeitende, hilfsweise zum nächstmöglichen Zeitpunkt; einen befristeten Vertrag zum Ende der Laufzeit, eine Subscription ohne Kündigungstermin zum nächstmöglichen Zeitpunkt. Er bittet um schriftliche Bestätigung. Für beendete Verträge gibt es keins. Der Nutzer verschickt es selbst, und die App speichert es nicht.
 _Avoid_: Kündigungsbrief, Kündigungsvorlage
 
 **Kündigungstermin**:
