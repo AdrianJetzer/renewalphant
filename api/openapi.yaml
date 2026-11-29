@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Vertrags-Wächter
-  version: 0.8.0
+  version: 0.9.0
   description: |
     API-Vertrag zwischen Backend und Frontend des Vertrags-Wächters.
     Diese Datei ist handgeschrieben und das Original (ADR-0001).
@@ -226,21 +226,29 @@ paths:
   /einstellungen/test-benachrichtigung:
     post:
       operationId: testBenachrichtigungSenden
-      summary: Eine Test-E-Mail an die eingestellte Adresse senden
-      description: Prüft die Anbindung des E-Mail-Versands. Wird nicht im Benachrichtigungsprotokoll vermerkt.
+      summary: Eine Test-Benachrichtigung an den eingestellten Empfänger senden
+      description: Prüft die Anbindung eines Benachrichtigungskanals, ohne Angabe E-Mail. Wird nicht im Benachrichtigungsprotokoll vermerkt.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TestBenachrichtigung"
       responses:
         "401":
           $ref: "#/components/responses/NichtAngemeldet"
         "204":
           description: Verschickt.
+        "400":
+          $ref: "#/components/responses/UnlesbareAnfrage"
         "422":
-          description: Es ist keine E-Mail-Adresse eingestellt.
+          description: Für diesen Benachrichtigungskanal ist kein Empfänger eingestellt.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
         "502":
-          description: Der Versand ist gescheitert, z. B. weil der Mailserver nicht erreichbar ist.
+          description: Der Versand ist gescheitert, z. B. weil der Mailserver oder ntfy nicht erreichbar ist.
           content:
             application/json:
               schema:
@@ -342,6 +350,7 @@ components:
         - betrag
         - zahlungsintervall
         - laufzeitmodell
+        - benachrichtigungskanaele
         - kuendigung
         - gruppe
         - status
@@ -374,6 +383,14 @@ components:
           $ref: "#/components/schemas/Zahlungsintervall"
         laufzeitmodell:
           $ref: "#/components/schemas/Laufzeitmodell"
+        benachrichtigungskanaele:
+          description: |
+            Überschreibt für diesen Vertrag den Standard-Benachrichtigungskanal. null heisst Standard aus den Einstellungen.
+            In Anfragen optional: Fehlt es, gilt ebenfalls der Standard (beim Bearbeiten wird eine eigene Auswahl also zurückgesetzt).
+            Ist für einen gewählten Benachrichtigungskanal kein Empfänger eingestellt, geht über ihn nichts hinaus.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Benachrichtigungskanalauswahl"
         kuendigung:
           description: Wird über /vertraege/{id}/kuendigung erfasst und zurückgenommen, beim Bearbeiten bleibt sie erhalten.
           readOnly: true
@@ -677,14 +694,25 @@ components:
       properties:
         standardBenachrichtigungskanaele:
           description: Der Standard-Benachrichtigungskanal, mindestens einer. Standard EMAIL.
-          type: array
-          minItems: 1
-          uniqueItems: true
-          items:
-            type: string
-            enum: [EMAIL, PUSH]
+          $ref: "#/components/schemas/Benachrichtigungskanalauswahl"
         empfaenger:
           $ref: "#/components/schemas/Empfaenger"
+    Benachrichtigungskanalart:
+      type: string
+      enum: [EMAIL, PUSH]
+    Benachrichtigungskanalauswahl:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items:
+        $ref: "#/components/schemas/Benachrichtigungskanalart"
+    TestBenachrichtigung:
+      type: object
+      additionalProperties: false
+      properties:
+        benachrichtigungskanal:
+          description: Über welchen Benachrichtigungskanal. Standard EMAIL.
+          $ref: "#/components/schemas/Benachrichtigungskanalart"
     Empfaenger:
       description: Wohin Benachrichtigungen gehen.
       type: object

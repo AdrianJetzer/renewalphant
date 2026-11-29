@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { Eingabefehler, einstellungenAbfrage, einstellungenSpeichern, testBenachrichtigungSenden } from '@/api/abfragen';
-import type { Einstellungen } from '@/api/client';
+import type { Benachrichtigungskanalart, Einstellungen } from '@/api/client';
 import { Feld, Meldung } from '@/components/Feld';
 import { Kopf } from '@/components/Kopf';
 import { Button } from '@/components/ui/button';
@@ -13,9 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { sanft } from '@/lib/bewegung';
 import { cn } from '@/lib/utils';
 
-type Benachrichtigungskanal = Einstellungen['benachrichtigung']['standardBenachrichtigungskanaele'][number];
-
-const BENACHRICHTIGUNGSKANAELE: { kanal: Benachrichtigungskanal; titel: string; text: string }[] = [
+const BENACHRICHTIGUNGSKANAELE: { kanal: Benachrichtigungskanalart; titel: string; text: string }[] = [
   { kanal: 'EMAIL', titel: 'E-Mail', text: 'an die Adresse unten' },
   { kanal: 'PUSH', titel: 'Push', text: 'über ntfy aufs Handy' },
 ];
@@ -26,7 +24,7 @@ type Werte = {
   versandzeit: string;
   kuendigungserinnerung: string;
   ablaufbenachrichtigung: string;
-  standardBenachrichtigungskanaele: Benachrichtigungskanal[];
+  standardBenachrichtigungskanaele: Benachrichtigungskanalart[];
   email: string;
   ntfyTopic: string;
   name: string;
@@ -111,8 +109,8 @@ function Formular({ gespeichert }: { gespeichert: Einstellungen }) {
     setBestaetigt(false);
     setWerte((w) => ({ ...w, [feld]: e.target.value }));
   };
-  const gewaehlt = (kanal: Benachrichtigungskanal) => werte.standardBenachrichtigungskanaele.includes(kanal);
-  const umschalten = (kanal: Benachrichtigungskanal) =>
+  const gewaehlt = (kanal: Benachrichtigungskanalart) => werte.standardBenachrichtigungskanaele.includes(kanal);
+  const umschalten = (kanal: Benachrichtigungskanalart) =>
     setWerte((w) => ({
       ...w,
       standardBenachrichtigungskanaele: gewaehlt(kanal)
@@ -135,7 +133,7 @@ function Formular({ gespeichert }: { gespeichert: Einstellungen }) {
     <form onSubmit={absenden} noValidate className="grid gap-12">
       <Abschnitt titel="Benachrichtigungen" text="Wie und wann die App an Fristen erinnert.">
         <fieldset className="grid gap-2">
-          <legend className="mb-2 text-sm font-medium">Standard-Benachrichtigungskanal</legend>
+          <legend className="mb-2 text-sm font-medium">Standard-Benachrichtigungskanalart</legend>
           <div className="grid grid-cols-2 gap-2">
             {BENACHRICHTIGUNGSKANAELE.map((k) => (
               <label
@@ -156,7 +154,11 @@ function Formular({ gespeichert }: { gespeichert: Einstellungen }) {
         <Feld id="email" label="E-Mail-Adresse" optional={!gewaehlt('EMAIL')} fehler={fehler['benachrichtigung.empfaenger.email']}>
           <Input id="email" type="email" autoComplete="email" value={werte.email} onChange={setzen('email')} aria-invalid={!!fehler['benachrichtigung.empfaenger.email']} />
         </Feld>
-        <TestBenachrichtigung gespeicherteAdresse={gespeichert.benachrichtigung.empfaenger.email} geaendert={werte.email.trim() !== (gespeichert.benachrichtigung.empfaenger.email ?? '')} />
+        <TestBenachrichtigung
+          art="EMAIL"
+          gespeichert={gespeichert.benachrichtigung.empfaenger.email}
+          geaendert={werte.email.trim() !== (gespeichert.benachrichtigung.empfaenger.email ?? '')}
+        />
         <Feld
           id="ntfyTopic"
           label="ntfy-Topic"
@@ -166,6 +168,11 @@ function Formular({ gespeichert }: { gespeichert: Einstellungen }) {
         >
           <Input id="ntfyTopic" autoComplete="off" spellCheck={false} value={werte.ntfyTopic} onChange={setzen('ntfyTopic')} aria-invalid={!!fehler['benachrichtigung.empfaenger.ntfyTopic']} />
         </Feld>
+        <TestBenachrichtigung
+          art="PUSH"
+          gespeichert={gespeichert.benachrichtigung.empfaenger.ntfyTopic}
+          geaendert={werte.ntfyTopic.trim() !== (gespeichert.benachrichtigung.empfaenger.ntfyTopic ?? '')}
+        />
         <div className="grid gap-6 sm:grid-cols-2">
           <Feld
             id="kuendigungserinnerung"
@@ -237,21 +244,27 @@ function Formular({ gespeichert }: { gespeichert: Einstellungen }) {
   );
 }
 
-/** Prüft den E-Mail-Versand mit der gespeicherten Adresse, nicht mit der gerade getippten. */
-function TestBenachrichtigung({ gespeicherteAdresse, geaendert }: { gespeicherteAdresse: string | null; geaendert: boolean }) {
-  const senden = useMutation({ mutationFn: testBenachrichtigungSenden });
-  const hinweis = !gespeicherteAdresse
-    ? 'Erst eine E-Mail-Adresse speichern, dann lässt sich der Versand testen.'
+const TEST: Record<Benachrichtigungskanalart, { knopf: string; empfaenger: string; verschickt: string }> = {
+  EMAIL: { knopf: 'Test-E-Mail senden', empfaenger: 'eine E-Mail-Adresse', verschickt: 'Verschickt. Schau in dein Postfach.' },
+  PUSH: { knopf: 'Test-Push senden', empfaenger: 'ein ntfy-Topic', verschickt: 'Verschickt. Schau auf dein Handy.' },
+};
+
+/** Prüft den Versand mit dem gespeicherten Empfänger, nicht mit dem gerade getippten. */
+function TestBenachrichtigung({ art, gespeichert, geaendert }: { art: Benachrichtigungskanalart; gespeichert: string | null; geaendert: boolean }) {
+  const senden = useMutation({ mutationFn: () => testBenachrichtigungSenden(art) });
+  const t = TEST[art];
+  const hinweis = !gespeichert
+    ? `Erst ${t.empfaenger} speichern, dann lässt sich der Versand testen.`
     : geaendert
-      ? `Geht an die gespeicherte Adresse ${gespeicherteAdresse}. Erst speichern, um die neue zu testen.`
-      : `Geht an ${gespeicherteAdresse}.`;
+      ? `Geht an das Gespeicherte (${gespeichert}). Erst speichern, um das Neue zu testen.`
+      : `Geht an ${gespeichert}.`;
   return (
     <div className="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-      <Button type="button" variant="outline" size="sm" disabled={!gespeicherteAdresse || senden.isPending} onClick={() => senden.mutate()}>
-        {senden.isPending ? 'Wird gesendet …' : 'Test-E-Mail senden'}
+      <Button type="button" variant="outline" size="sm" disabled={!gespeichert || senden.isPending} onClick={() => senden.mutate()}>
+        {senden.isPending ? 'Wird gesendet …' : t.knopf}
       </Button>
       <p role="status" className={cn('text-[13px]', senden.isError ? 'text-destructive' : 'text-muted-foreground')}>
-        {senden.isError ? senden.error.message : senden.isSuccess ? 'Verschickt. Schau in dein Postfach.' : hinweis}
+        {senden.isError ? senden.error.message : senden.isSuccess ? t.verschickt : hinweis}
       </p>
     </div>
   );

@@ -15,6 +15,8 @@ data class Vertrag(
     val zahlungsintervall: Zahlungsintervall,
     val laufzeitmodell: Laufzeitmodell,
     val kuendigung: Kuendigung? = null,
+    /** Überschreibt den Standard-Benachrichtigungskanal für diesen Vertrag; null heisst Standard aus den Einstellungen. */
+    val benachrichtigungskanaele: Set<Benachrichtigungskanalart>? = null,
 )
 
 /** Die erfasste Tatsache, dass der Nutzer gekündigt hat. Ob rechtzeitig, prüft die App nicht. */

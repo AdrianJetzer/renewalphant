@@ -153,7 +153,7 @@ _Avoid_: Job, Cronjob
 Eine Benachrichtigung, die der Nutzer in den Einstellungen auslöst, um den Versand zu prüfen. Sie bezieht sich auf keinen Vertrag und kommt nicht ins Benachrichtigungsprotokoll.
 
 **Benachrichtigungskanal**:
-Der Weg, auf dem eine Benachrichtigung den Nutzer erreicht: E-Mail oder Push. Für alle Verträge gilt eine Standardauswahl (E-Mail), die sich pro Vertrag überschreiben lässt.
+Der Weg, auf dem eine Benachrichtigung den Nutzer erreicht: E-Mail oder Push (über ntfy). Für alle Verträge gilt der Standard-Benachrichtigungskanal; pro Vertrag lässt sich die Auswahl überschreiben (nur E-Mail, nur Push oder beides). Das Benachrichtigungsprotokoll gilt pro Benachrichtigungskanal, scheitert nur einer, wird nur er erneut versucht.
 _Avoid_: Kanal (ohne Zusatz), Notification-Channel
 
 **Vorlaufzeit**:

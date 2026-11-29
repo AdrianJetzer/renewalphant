@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { api, type Einstellungen, type VertragEingabe } from './client';
+import { api, type Benachrichtigungskanalart, type Einstellungen, type VertragEingabe } from './client';
 
 /** Die laufenden Verträge (aktiv und gekündigt). */
 export const vertraegeAbfrage = queryOptions({
@@ -102,9 +102,9 @@ export async function einstellungenSpeichern(einstellungen: Einstellungen) {
   throw new Error(error && 'meldung' in error ? error.meldung : `Speichern fehlgeschlagen (${response.status}).`);
 }
 
-/** Schickt die Test-Benachrichtigung per E-Mail an die gespeicherte Adresse. */
-export async function testBenachrichtigungSenden() {
-  const { error, response } = await api.POST('/einstellungen/test-benachrichtigung');
+/** Schickt die Test-Benachrichtigung über den Benachrichtigungskanal an den gespeicherten Empfänger. */
+export async function testBenachrichtigungSenden(benachrichtigungskanal: Benachrichtigungskanalart) {
+  const { error, response } = await api.POST('/einstellungen/test-benachrichtigung', { body: { benachrichtigungskanal } });
   if (response.ok) return;
   throw new Error(error && 'meldung' in error ? error.meldung : `Senden fehlgeschlagen (${response.status}).`);
 }

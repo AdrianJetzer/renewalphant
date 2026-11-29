@@ -1,5 +1,6 @@
 package ch.waechter.persistenz
 
+import ch.waechter.fachschicht.Benachrichtigungskanalart
 import ch.waechter.fachschicht.Kuendigung
 import ch.waechter.fachschicht.Kuendigungsfrist
 import ch.waechter.fachschicht.Laufzeitmodell
@@ -31,6 +32,7 @@ private object VertragTabelle : Table("vertrag") {
     val kuendigungsfristEinheit = text("kuendigungsfrist_einheit").nullable()
     val verlaengerungsperiodeMonate = integer("verlaengerungsperiode_monate").nullable()
     val kuendigungstermin = text("kuendigungstermin").nullable()
+    val benachrichtigungskanaele = text("benachrichtigungskanaele").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -82,6 +84,7 @@ private fun UpdateBuilder<*>.fakten(v: Vertrag) {
     this[VertragTabelle.kuendigungsfristEinheit] = automatisch?.kuendigungsfrist?.einheit?.name
     this[VertragTabelle.verlaengerungsperiodeMonate] = automatisch?.verlaengerungsperiodeMonate
     this[VertragTabelle.kuendigungstermin] = v.kuendigung?.kuendigungstermin?.toString()
+    this[VertragTabelle.benachrichtigungskanaele] = v.benachrichtigungskanaele?.joinToString(",") { it.name }
 }
 
 private fun ResultRow.zuVertrag() = Vertrag(
@@ -94,6 +97,7 @@ private fun ResultRow.zuVertrag() = Vertrag(
     zahlungsintervall = Zahlungsintervall.valueOf(this[VertragTabelle.zahlungsintervall]),
     laufzeitmodell = zuLaufzeitmodell(),
     kuendigung = this[VertragTabelle.kuendigungstermin]?.let { Kuendigung(LocalDate.parse(it)) },
+    benachrichtigungskanaele = this[VertragTabelle.benachrichtigungskanaele]?.split(',')?.map(Benachrichtigungskanalart::valueOf)?.toSet(),
 )
 
 private fun ResultRow.zuLaufzeitmodell(): Laufzeitmodell = when (val art = this[VertragTabelle.laufzeitmodell]) {

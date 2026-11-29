@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { Eingabefehler, einstellungenAbfrage, vertragSpeichern } from '@/api/abfragen';
-import type { Kuendigungsfrist, Laufzeitmodell, Vertrag, VertragEingabe, Zahlungsintervall } from '@/api/client';
+import type { Benachrichtigungskanalart, Einstellungen, Kuendigungsfrist, Laufzeitmodell, Vertrag, VertragEingabe, Zahlungsintervall } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Feld, Meldung } from '@/components/Feld';
@@ -12,6 +12,22 @@ import { heuteIso, ZAHLUNGSINTERVALL } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 type Art = Laufzeitmodell['art'];
+
+/** Die eigene Auswahl an Benachrichtigungskanälen, oder der Standard aus den Einstellungen. */
+type Benachrichtigungswahl = 'STANDARD' | 'EMAIL' | 'PUSH' | 'BEIDE';
+
+const BENACHRICHTIGUNGSWAHL: { wahl: Benachrichtigungswahl; titel: string; benachrichtigungskanaele: Benachrichtigungskanalart[] | null }[] = [
+  { wahl: 'STANDARD', titel: 'Standard', benachrichtigungskanaele: null },
+  { wahl: 'EMAIL', titel: 'Nur E-Mail', benachrichtigungskanaele: ['EMAIL'] },
+  { wahl: 'PUSH', titel: 'Nur Push', benachrichtigungskanaele: ['PUSH'] },
+  { wahl: 'BEIDE', titel: 'E-Mail und Push', benachrichtigungskanaele: ['EMAIL', 'PUSH'] },
+];
+
+/** Die Wahl, die zur gespeicherten Auswahl passt; das Backend liefert sie sortiert. */
+const wahlAus = (auswahl: Benachrichtigungskanalart[] | null | undefined): Benachrichtigungswahl =>
+  BENACHRICHTIGUNGSWAHL.find((b) => (b.benachrichtigungskanaele ?? []).join() === (auswahl ?? []).join())?.wahl ?? 'STANDARD';
+
+const BENACHRICHTIGUNGSKANALNAME: Record<Benachrichtigungskanalart, string> = { EMAIL: 'E-Mail', PUSH: 'Push' };
 
 const LAUFZEITMODELLE: { art: Art; titel: string; text: string }[] = [
   { art: 'JEDERZEIT_KUENDBAR', titel: 'Jederzeit kündbar', text: 'läuft, bis du kündigst' },
@@ -37,6 +53,7 @@ type Werte = {
   kuendigungsfrist: string;
   kuendigungsfristEinheit: Kuendigungsfrist['einheit'];
   verlaengerungsperiodeMonate: string;
+  benachrichtigung: Benachrichtigungswahl;
 };
 
 function ausVertrag(v: Vertrag | undefined, zeitzone: string | undefined): Werte {
@@ -54,6 +71,7 @@ function ausVertrag(v: Vertrag | undefined, zeitzone: string | undefined): Werte
     kuendigungsfrist: String(automatisch?.kuendigungsfrist.menge ?? 3),
     kuendigungsfristEinheit: automatisch?.kuendigungsfrist.einheit ?? 'MONATE',
     verlaengerungsperiodeMonate: String(automatisch?.verlaengerungsperiodeMonate ?? 12),
+    benachrichtigung: wahlAus(v?.benachrichtigungskanaele),
   };
 }
 
@@ -90,10 +108,13 @@ const zuEingabe = (w: Werte): VertragEingabe => ({
   betrag: zahlLesen(w.betrag),
   zahlungsintervall: w.zahlungsintervall,
   laufzeitmodell: laufzeitmodell(w),
+  benachrichtigungskanaele: BENACHRICHTIGUNGSWAHL.find((b) => b.wahl === w.benachrichtigung)!.benachrichtigungskanaele,
 });
 
 export function VertragFormular({ vertrag }: { vertrag?: Vertrag }) {
-  const zeitzone = useQuery(einstellungenAbfrage).data?.zeitzone;
+  const einstellungen = useQuery(einstellungenAbfrage).data;
+  const zeitzone = einstellungen?.zeitzone;
+  const standard = einstellungen?.benachrichtigung.standardBenachrichtigungskanaele.map((k) => BENACHRICHTIGUNGSKANALNAME[k]).join(' und ');
   const [werte, setWerte] = useState(() => ausVertrag(vertrag, zeitzone));
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -204,6 +225,39 @@ export function VertragFormular({ vertrag }: { vertrag?: Vertrag }) {
         <Input id="vertragsbeginn" type="date" value={werte.vertragsbeginn} onChange={setzen('vertragsbeginn')} aria-invalid={!!fehler.vertragsbeginn} />
       </Feld>
 
+      {werte.art !== 'JEDERZEIT_KUENDBAR' && (
+        <fieldset className="grid gap-2">
+          <legend className="mb-2 text-sm font-medium">Benachrichtigungen</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {BENACHRICHTIGUNGSWAHL.map((b) => (
+              <label
+                key={b.wahl}
+                className={cn(
+                  'cursor-pointer rounded-lg border border-input bg-card px-3.5 py-3 text-sm transition has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/30',
+                  werte.benachrichtigung === b.wahl && 'border-primary ring-1 ring-primary',
+                )}
+              >
+                <input
+                  type="radio"
+                  name="benachrichtigung"
+                  value={b.wahl}
+                  checked={werte.benachrichtigung === b.wahl}
+                  onChange={() => setWerte((w) => ({ ...w, benachrichtigung: b.wahl }))}
+                  className="sr-only"
+                />
+                <span className="block font-medium">{b.titel}</span>
+                {b.wahl === 'STANDARD' && standard && <span className="block text-[13px] text-muted-foreground">{standard}</span>}
+              </label>
+            ))}
+          </div>
+          <Meldung text={fehler.benachrichtigungskanaele} />
+          <OhneEmpfaenger
+            gewaehlt={BENACHRICHTIGUNGSWAHL.find((b) => b.wahl === werte.benachrichtigung)!.benachrichtigungskanaele ?? einstellungen?.benachrichtigung.standardBenachrichtigungskanaele ?? []}
+            empfaenger={einstellungen?.benachrichtigung.empfaenger}
+          />
+        </fieldset>
+      )}
+
       <Feld id="notiz" label="Notiz" optional fehler={fehler.notiz}>
         <Textarea id="notiz" value={werte.notiz} onChange={setzen('notiz')} />
       </Feld>
@@ -223,5 +277,22 @@ export function VertragFormular({ vertrag }: { vertrag?: Vertrag }) {
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Warnt, wenn für einen gewählten Benachrichtigungskanal kein Empfänger eingestellt ist: Darüber ginge sonst still nichts hinaus. */
+function OhneEmpfaenger({ gewaehlt, empfaenger }: { gewaehlt: Benachrichtigungskanalart[]; empfaenger?: Einstellungen['benachrichtigung']['empfaenger'] }) {
+  if (!empfaenger) return null;
+  const fehlend = gewaehlt.filter((k) => (k === 'EMAIL' ? !empfaenger.email : !empfaenger.ntfyTopic));
+  if (fehlend.length === 0) return null;
+  const was = fehlend.map((k) => (k === 'EMAIL' ? 'keine E-Mail-Adresse' : 'kein ntfy-Topic')).join(' und ');
+  return (
+    <p className="text-[13px] text-muted-foreground">
+      In den{' '}
+      <Link to="/einstellungen" className="underline underline-offset-2 hover:text-foreground">
+        Einstellungen
+      </Link>{' '}
+      ist noch {was} gespeichert. Bis dahin geht darüber nichts hinaus.
+    </p>
   );
 }

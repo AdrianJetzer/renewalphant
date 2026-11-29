@@ -4,6 +4,8 @@ import ch.waechter.benachrichtigung.Benachrichtigung
 import ch.waechter.benachrichtigung.Benachrichtigungskanaele
 import ch.waechter.benachrichtigung.Benachrichtigungskanal
 import ch.waechter.benachrichtigung.EmailBenachrichtigungskanal
+import ch.waechter.benachrichtigung.NtfyBenachrichtigungskanal
+import ch.waechter.benachrichtigung.NtfyZugang
 import ch.waechter.benachrichtigung.SmtpZugang
 import ch.waechter.fachschicht.Empfaenger
 import io.ktor.server.engine.embeddedServer
@@ -18,7 +20,7 @@ import kotlin.time.Clock
 
 /**
  * Startet den Server. Mit dem Subkommando `setup-totp` richtet es stattdessen das TOTP-Geheimnis ein (ADR-0003).
- * Umgebungsvariablen: PORT, DATENBANK_PFAD, APP_URL, SMTP_* und, für den Server, PASSWORT_HASH (Argon2id im PHC-Format).
+ * Umgebungsvariablen: PORT, DATENBANK_PFAD, APP_URL, SMTP_*, NTFY_URL, NTFY_TOKEN und, für den Server, PASSWORT_HASH (Argon2id im PHC-Format).
  */
 fun main(args: Array<String>) {
     val datenbankpfad = Path.of(System.getenv("DATENBANK_PFAD") ?: "daten/waechter.db")
@@ -46,7 +48,7 @@ private fun serverStarten(datenbankpfad: Path) {
     val abhaengigkeiten = Abhaengigkeiten(
         uhr = Clock.System,
         datenbankpfad = datenbankpfad,
-        benachrichtigungskanaele = Benachrichtigungskanaele(email = emailBenachrichtigungskanal(), push = NochNichtAngebunden("Push (ntfy) ist noch nicht angebunden.")),
+        benachrichtigungskanaele = Benachrichtigungskanaele(email = emailBenachrichtigungskanal(), push = ntfyBenachrichtigungskanal()),
         passwortHash = passwortHash,
         appUrl = System.getenv("APP_URL") ?: "http://localhost:5173",
     )
@@ -112,6 +114,15 @@ private fun emailBenachrichtigungskanal(): Benachrichtigungskanal {
             absender = werte.getValue("SMTP_ABSENDER")!!,
         ),
     )
+}
+
+/** Push über ntfy: Basis-URL aus NTFY_URL, Token aus NTFY_TOKEN (optional, wenn das Topic frei beschreibbar ist). */
+private fun ntfyBenachrichtigungskanal(): Benachrichtigungskanal {
+    val url = System.getenv("NTFY_URL")?.takeIf { it.isNotBlank() }
+        ?: return NochNichtAngebunden("Push ist nicht eingerichtet (es fehlt NTFY_URL).").also {
+            System.err.println("Warnung: Push ist nicht eingerichtet, es fehlt NTFY_URL.")
+        }
+    return NtfyBenachrichtigungskanal(NtfyZugang(url, System.getenv("NTFY_TOKEN")?.takeIf { it.isNotBlank() }))
 }
 
 /** Platzhalter für einen Benachrichtigungskanal, der (noch) nicht angebunden ist: Jeder Versand scheitert. */

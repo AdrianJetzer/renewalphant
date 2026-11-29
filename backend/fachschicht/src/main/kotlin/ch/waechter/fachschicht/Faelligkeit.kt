@@ -34,7 +34,8 @@ data class FaelligeBenachrichtigung(
 
 /**
  * Fällig ist eine Benachrichtigung, wenn der Vertrag aktiv ist, `Bezugsdatum − Vorlaufzeit ≤ heute ≤ Bezugsdatum` gilt
- * und sie noch nicht im Benachrichtigungsprotokoll steht. Benachrichtigungskanäle ohne Empfänger fallen weg.
+ * und sie noch nicht im Benachrichtigungsprotokoll steht. Jeder Benachrichtigungskanal zählt für sich: der des Vertrags,
+ * sonst der Standard-Benachrichtigungskanal. Benachrichtigungskanäle ohne Empfänger fallen weg.
  */
 fun faelligeBenachrichtigungen(
     vertraege: List<Vertrag>,
@@ -42,10 +43,10 @@ fun faelligeBenachrichtigungen(
     einstellungen: Einstellungen,
     protokolliert: (Protokolleintrag) -> Boolean,
 ): List<FaelligeBenachrichtigung> {
-    val benachrichtigungskanaele = einstellungen.benachrichtigung.let { b ->
-        b.standardBenachrichtigungskanaele.filter { b.empfaenger.hat(it) }
-    }
+    val standard = einstellungen.benachrichtigung.standardBenachrichtigungskanaele
+    val empfaenger = einstellungen.benachrichtigung.empfaenger
     return vertraege.flatMap { vertrag ->
+        val benachrichtigungskanaele = (vertrag.benachrichtigungskanaele ?: standard).filter { empfaenger.hat(it) }
         val auswertung = vertrag.auswerten(heute)
         val (anlass, bezugsdatum, vorlaufzeiten) = vertrag.bezug(auswertung, einstellungen.vorlaufzeiten) ?: return@flatMap emptyList()
         val tage = heute.daysUntil(bezugsdatum)
@@ -69,7 +70,8 @@ private fun Vertrag.bezug(a: Auswertung, vorlaufzeiten: Vorlaufzeiten): Bezug? {
     }
 }
 
-private fun Empfaenger.hat(art: Benachrichtigungskanalart) = when (art) {
+/** Ob für diesen Benachrichtigungskanal ein Empfänger eingestellt ist. */
+fun Empfaenger.hat(art: Benachrichtigungskanalart) = when (art) {
     Benachrichtigungskanalart.EMAIL -> email != null
     Benachrichtigungskanalart.PUSH -> ntfyTopic != null
 }

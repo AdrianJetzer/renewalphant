@@ -4,6 +4,7 @@ import ch.waechter.benachrichtigung.Benachrichtigungskanaele
 import ch.waechter.benachrichtigung.testBenachrichtigung
 import ch.waechter.fachschicht.Benachrichtigungskanalart
 import ch.waechter.fachschicht.Einstellungen
+import ch.waechter.fachschicht.hat
 import kotlinx.coroutines.CancellationException
 import ch.waechter.fachschicht.Kuendigung
 import ch.waechter.fachschicht.Status
@@ -103,17 +104,17 @@ fun Application.vertragsWaechter(abhaengigkeiten: Abhaengigkeiten): Benachrichti
                 route("/einstellungen") {
                     get { call.respond(EinstellungenJson.von(einstellungen.lesen())) }
                     post("/test-benachrichtigung") {
+                        val art = (call.eingabeLesen<TestBenachrichtigungEingabe>(leerErlaubt = true) ?: return@post).benachrichtigungskanal
                         val empfaenger = einstellungen.lesen().benachrichtigung.empfaenger
-                        if (empfaenger.email == null) {
-                            return@post call.respond(HttpStatusCode.UnprocessableEntity, Fehler("Bitte zuerst eine E-Mail-Adresse in den Einstellungen speichern."))
+                        val texte = TEST_BENACHRICHTIGUNG_TEXTE.getValue(art)
+                        if (!empfaenger.hat(art)) {
+                            return@post call.respond(HttpStatusCode.UnprocessableEntity, Fehler("Bitte zuerst ${texte.empfaenger} in den Einstellungen speichern."))
                         }
                         try {
-                            abhaengigkeiten.benachrichtigungskanaele.fuer(Benachrichtigungskanalart.EMAIL)
-                                .senden(testBenachrichtigung(abhaengigkeiten.appUrl), empfaenger)
+                            abhaengigkeiten.benachrichtigungskanaele.fuer(art).senden(testBenachrichtigung(art, abhaengigkeiten.appUrl), empfaenger)
                         } catch (e: Exception) {
                             if (e is CancellationException) throw e
-                            val grund = e.message ?: e::class.simpleName
-                            return@post call.respond(HttpStatusCode.BadGateway, Fehler("Die E-Mail liess sich nicht verschicken: $grund"))
+                            return@post call.respond(HttpStatusCode.BadGateway, Fehler("${texte.gescheitert}: ${e.message ?: e::class.simpleName}"))
                         }
                         call.respond(HttpStatusCode.NoContent)
                     }
@@ -212,6 +213,13 @@ private fun Route.vertragsRouten(vertraege: VertragRepository, heute: () -> Loca
         }
     }
 }
+
+private class TestBenachrichtigungTexte(val empfaenger: String, val gescheitert: String)
+
+private val TEST_BENACHRICHTIGUNG_TEXTE = mapOf(
+    Benachrichtigungskanalart.EMAIL to TestBenachrichtigungTexte("eine E-Mail-Adresse", "Die E-Mail liess sich nicht verschicken"),
+    Benachrichtigungskanalart.PUSH to TestBenachrichtigungTexte("ein ntfy-Topic", "Die Push-Benachrichtigung liess sich nicht verschicken"),
+)
 
 private const val SESSION_COOKIE = "session"
 

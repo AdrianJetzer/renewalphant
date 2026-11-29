@@ -1,5 +1,6 @@
 package ch.waechter.http
 
+import ch.waechter.fachschicht.Benachrichtigungskanalart
 import ch.waechter.fachschicht.Gruppe
 import ch.waechter.fachschicht.Kuendigungsfrist
 import ch.waechter.fachschicht.Laufzeitmodell
@@ -21,7 +22,10 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonEncoder
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonUnquotedLiteral
 import java.math.BigDecimal
@@ -37,6 +41,7 @@ data class VertragAntwort(
     @Serializable(with = FrankenSerializer::class) val betrag: BigDecimal,
     val zahlungsintervall: Zahlungsintervall,
     val laufzeitmodell: LaufzeitmodellAntwort,
+    val benachrichtigungskanaele: List<Benachrichtigungskanalart>?,
     val kuendigung: KuendigungAntwort?,
     val gruppe: Gruppe,
     val status: Status,
@@ -57,6 +62,8 @@ data class VertragAntwort(
                 betrag = v.betrag,
                 zahlungsintervall = v.zahlungsintervall,
                 laufzeitmodell = LaufzeitmodellAntwort.von(v.laufzeitmodell),
+                // In fester Reihenfolge, damit die Antwort nicht von der Eingabe abhängt.
+                benachrichtigungskanaele = v.benachrichtigungskanaele?.sorted(),
                 kuendigung = v.kuendigung?.let { KuendigungAntwort(it.kuendigungstermin) },
                 gruppe = auswertung.gruppe,
                 status = auswertung.status,
@@ -125,6 +132,8 @@ data class VertragEingabe(
     val betrag: JsonPrimitive? = null,
     val zahlungsintervall: String? = null,
     val laufzeitmodell: LaufzeitmodellEingabe? = null,
+    /** Fehlt oder null: Standard aus den Einstellungen. Roh gelesen, damit ein falscher Typ eine Meldung ergibt statt 400. */
+    val benachrichtigungskanaele: JsonElement? = null,
 )
 
 @Serializable
@@ -184,6 +193,15 @@ fun VertragEingabe.pruefen(id: String): Pruefergebnis {
         zahlungsintervallVerstoss(zahlungsintervall, laufzeitmodell)?.let { fehler["zahlungsintervall"] = it }
     }
 
+    val benachrichtigungskanaele = when (val wert = benachrichtigungskanaele) {
+        null, JsonNull -> null
+        is JsonArray -> benachrichtigungskanalauswahl(
+            wert.map { (it as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content ?: "" },
+            "Bitte mindestens einen Benachrichtigungskanal wählen oder den Standard verwenden.",
+        ).onFailure { fehler["benachrichtigungskanaele"] = it.message!! }.getOrNull()
+        else -> null.also { fehler["benachrichtigungskanaele"] = "Bitte eine Auswahl an Benachrichtigungskanälen angeben." }
+    }
+
     if (fehler.isNotEmpty() || name == null || anbieter == null || vertragsbeginn == null ||
         betrag == null || zahlungsintervall == null || laufzeitmodell == null
     ) {
@@ -196,6 +214,7 @@ fun VertragEingabe.pruefen(id: String): Pruefergebnis {
             name = name,
             anbieter = anbieter,
             notiz = notiz?.trim()?.takeIf { it.isNotEmpty() },
+            benachrichtigungskanaele = benachrichtigungskanaele,
             vertragsbeginn = vertragsbeginn,
             betrag = betrag,
             zahlungsintervall = zahlungsintervall,

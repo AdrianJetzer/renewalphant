@@ -1,6 +1,7 @@
 package ch.waechter.benachrichtigung
 
 import ch.waechter.fachschicht.Anlass
+import ch.waechter.fachschicht.Benachrichtigungskanalart
 import ch.waechter.fachschicht.FaelligeBenachrichtigung
 import ch.waechter.fachschicht.verlaengerung
 import kotlinx.datetime.DayOfWeek
@@ -31,6 +32,7 @@ fun FaelligeBenachrichtigung.alsBenachrichtigung(appUrl: String): Benachrichtigu
                     "",
                     "Zum Vertrag: $link",
                 ).joinToString("\n"),
+                link = link,
             )
         }
         Anlass.ABLAUFBENACHRICHTIGUNG -> Benachrichtigung(
@@ -41,15 +43,23 @@ fun FaelligeBenachrichtigung.alsBenachrichtigung(appUrl: String): Benachrichtigu
                 "",
                 "Zum Vertrag: $link",
             ).joinToString("\n"),
+            link = link,
         )
     }
 }
 
 /** Die Test-Benachrichtigung aus den Einstellungen. Sie kommt nicht ins Benachrichtigungsprotokoll. */
-fun testBenachrichtigung(appUrl: String) = Benachrichtigung(
-    betreff = "Test-E-Mail vom Vertrags-Wächter",
-    text = "Diese E-Mail ist angekommen, der Versand funktioniert also.\n\nZur App: ${appUrl.trimEnd('/')}",
-)
+fun testBenachrichtigung(art: Benachrichtigungskanalart, appUrl: String) = when (art) {
+    Benachrichtigungskanalart.EMAIL -> Benachrichtigung(
+        betreff = "Test-E-Mail vom Vertrags-Wächter",
+        text = "Diese E-Mail ist angekommen, der Versand funktioniert also.\n\nZur App: ${appUrl.trimEnd('/')}",
+    )
+    Benachrichtigungskanalart.PUSH -> Benachrichtigung(
+        betreff = "Test-Push vom Vertrags-Wächter",
+        text = "Diese Push-Benachrichtigung ist angekommen, der Versand über ntfy funktioniert also.",
+        link = appUrl,
+    )
+}
 
 /** „13.10.2026“ */
 private fun datum(d: LocalDate) = "%02d.%02d.%04d".format(d.day, d.month.ordinal + 1, d.year)

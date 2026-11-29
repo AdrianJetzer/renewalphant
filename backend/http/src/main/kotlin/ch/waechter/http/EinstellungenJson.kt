@@ -77,13 +77,9 @@ fun EinstellungenJson.pruefen(): Einstellungspruefung {
     vorlaufzeitenPruefen("vorlaufzeiten.kuendigungserinnerung", vorlaufzeiten.kuendigungserinnerung)
     vorlaufzeitenPruefen("vorlaufzeiten.ablaufbenachrichtigung", vorlaufzeiten.ablaufbenachrichtigung)
 
-    val gewaehlt = benachrichtigung.standardBenachrichtigungskanaele.map { name -> Benachrichtigungskanalart.entries.firstOrNull { it.name == name } }
-    val kanalfeld = "benachrichtigung.standardBenachrichtigungskanaele"
-    when {
-        gewaehlt.isEmpty() -> fehler[kanalfeld] = "Bitte mindestens einen Benachrichtigungskanal wählen."
-        null in gewaehlt -> fehler[kanalfeld] = "Diesen Benachrichtigungskanal gibt es nicht."
-        gewaehlt.toSet().size != gewaehlt.size -> fehler[kanalfeld] = "Jeden Benachrichtigungskanal nur einmal wählen."
-    }
+    val gewaehlt = benachrichtigungskanalauswahl(benachrichtigung.standardBenachrichtigungskanaele, "Bitte mindestens einen Benachrichtigungskanal wählen.")
+        .onFailure { fehler["benachrichtigung.standardBenachrichtigungskanaele"] = it.message!! }
+        .getOrDefault(emptySet())
 
     /** Ein Empfänger muss gültig sein, wenn angegeben, und angegeben, wenn sein Benachrichtigungskanal gewählt ist. */
     fun empfaengerPruefen(feld: String, wert: String?, muster: Regex, ungueltig: String, fuer: Benachrichtigungskanalart, fehlt: String): String? {
@@ -109,10 +105,26 @@ fun EinstellungenJson.pruefen(): Einstellungspruefung {
             zeitzone = zeitzone,
             versandzeit = versandzeit,
             vorlaufzeiten = Vorlaufzeiten(vorlaufzeiten.kuendigungserinnerung, vorlaufzeiten.ablaufbenachrichtigung),
-            benachrichtigung = Benachrichtigungseinstellungen(gewaehlt.filterNotNull().toSet(), Empfaenger(email, ntfyTopic)),
+            benachrichtigung = Benachrichtigungseinstellungen(gewaehlt, Empfaenger(email, ntfyTopic)),
             absenderdaten = Absenderdaten(absenderdaten.name.ohneLeerraum(), absenderdaten.anschrift.ohneLeerraum()),
         ),
     )
 }
 
+/** Prüft eine Auswahl an Benachrichtigungskanälen: mindestens einer, nur bekannte, jeder nur einmal. Die Meldung steckt im Fehler. */
+fun benachrichtigungskanalauswahl(namen: List<String>, wennLeer: String): Result<Set<Benachrichtigungskanalart>> {
+    val arten = namen.map { name -> Benachrichtigungskanalart.entries.firstOrNull { it.name == name } }
+    val meldung = when {
+        arten.isEmpty() -> wennLeer
+        null in arten -> "Diesen Benachrichtigungskanal gibt es nicht."
+        arten.toSet().size != arten.size -> "Jeden Benachrichtigungskanal nur einmal wählen."
+        else -> return Result.success(arten.filterNotNull().toSet())
+    }
+    return Result.failure(IllegalArgumentException(meldung))
+}
+
 private fun String?.ohneLeerraum() = this?.trim()?.takeIf { it.isNotEmpty() }
+
+/** Über welchen Benachrichtigungskanal die Test-Benachrichtigung gehen soll. */
+@Serializable
+data class TestBenachrichtigungEingabe(val benachrichtigungskanal: Benachrichtigungskanalart = Benachrichtigungskanalart.EMAIL)

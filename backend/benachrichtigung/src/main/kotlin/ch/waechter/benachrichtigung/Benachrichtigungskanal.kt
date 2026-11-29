@@ -7,6 +7,8 @@ import ch.waechter.fachschicht.Empfaenger
 data class Benachrichtigung(
     val betreff: String,
     val text: String,
+    /** Wohin ein Tippen auf die Benachrichtigung führt, z. B. zum Vertrag in der App. */
+    val link: String? = null,
 )
 
 /** Ein Weg, auf dem eine Benachrichtigung den Nutzer erreicht: E-Mail oder Push. Wirft, wenn der Versand scheitert. */
