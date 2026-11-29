@@ -46,11 +46,11 @@ Der Tag, an dem ein Vertrag begonnen hat. Jeder Vertrag hat einen.
 _Avoid_: Startdatum, Abschlussdatum
 
 **Laufzeitende**:
-Der letzte Tag der aktuellen Periode eines befristeten Vertrags oder eines Vertrags mit automatischer Verlängerung. Jederzeit kündbare Verträge haben keins.
+Der Tag, an dem die aktuelle Periode eines befristeten Vertrags oder eines Vertrags mit automatischer Verlängerung endet: der Vertragsbeginn plus die Laufzeit, also der Jahrestag (Beginn 13.01.2026, 12 Monate → 13.01.2027). Jederzeit kündbare Verträge haben keins.
 _Avoid_: Vertragsende, Ablaufdatum
 
 **Kündigungsstichtag**:
-Der letzte Tag, an dem eine Kündigung beim Anbieter eingegangen sein muss, damit ein Vertrag mit automatischer Verlängerung zum Laufzeitende endet: das Laufzeitende minus die Kündigungsfrist.
+Der letzte Tag, an dem eine Kündigung beim Anbieter eingegangen sein muss, damit ein Vertrag mit automatischer Verlängerung zum Laufzeitende endet. Er liegt auf demselben Kalendertag wie das Laufzeitende, nur um die Kündigungsfrist früher (Laufzeitende 13.01.2027, 3 Monate → 13.10.2026). Gibt es diesen Tag im Zielmonat nicht, gilt der letzte Tag dieses Monats (31.05. minus 3 Monate → 28.02. bzw. 29.02.).
 _Avoid_: Stichtag, Deadline, Kündigungsdatum
 
 **Anbieter**:
