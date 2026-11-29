@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Vertrags-Wächter
-  version: 0.2.0
+  version: 0.3.0
   description: |
     API-Vertrag zwischen Backend und Frontend des Vertrags-Wächters.
     Diese Datei ist handgeschrieben und das Original (ADR-0001).
@@ -124,6 +124,9 @@ components:
         - laufzeitmodell
         - gruppe
         - status
+        - laufzeitende
+        - kuendigungsstichtag
+        - fortschritt
         - monatskosten
       properties:
         id:
@@ -138,6 +141,7 @@ components:
         notiz:
           type: [string, "null"]
         vertragsbeginn:
+          description: Zwischen 1900 und 2100.
           type: string
           format: date
         betrag:
@@ -155,8 +159,35 @@ components:
         status:
           readOnly: true
           $ref: "#/components/schemas/Status"
+        laufzeitende:
+          description: |
+            Der Tag, an dem die aktuelle Periode endet: Vertragsbeginn plus Laufzeit (Jahrestag),
+            bei automatischer Verlängerung plus so viele Verlängerungsperioden, bis der
+            Kündigungsstichtag nicht mehr in der Vergangenheit liegt. Null bei jederzeit kündbar.
+          readOnly: true
+          type: [string, "null"]
+          format: date
+        kuendigungsstichtag:
+          description: |
+            Laufzeitende minus Kündigungsfrist, auf denselben Kalendertag (sonst Monatsletzter),
+            Wochen als 7 × n Tage. Nur bei automatischer Verlängerung, sonst null.
+          readOnly: true
+          type: [string, "null"]
+          format: date
+        fortschritt:
+          description: |
+            Wie viel Zeit bis zum Kündigungsstichtag vergangen ist, gezählt ab dem vorherigen
+            Kündigungsstichtag (in der ersten Periode ab dem Vertragsbeginn). Bei befristeten
+            Verträgen vom Vertragsbeginn bis zum Laufzeitende. Null bei jederzeit kündbar.
+          readOnly: true
+          type: [number, "null"]
+          minimum: 0
+          maximum: 1
         monatskosten:
-          description: Der Betrag umgerechnet auf einen Monat, in CHF, auf Rappen gerundet.
+          description: |
+            Der Betrag umgerechnet auf einen Monat, in CHF, auf Rappen gerundet.
+            Einmalige Zahlungen werden vom Vertragsbeginn bis zum Laufzeitende umgelegt.
+            0 bei beendeten Verträgen.
           readOnly: true
           type: number
           minimum: 0
@@ -165,16 +196,19 @@ components:
       type: string
       enum: [MONATLICH, QUARTALSWEISE, HALBJAEHRLICH, JAEHRLICH, EINMALIG]
     Laufzeitmodell:
-      description: |
-        Die Regel, nach der ein Vertrag läuft und endet.
-        Befristet und automatische Verlängerung kommen mit den Laufzeitverträgen hinzu.
+      description: Die Regel, nach der ein Vertrag läuft und endet.
       oneOf:
         - $ref: "#/components/schemas/JederzeitKuendbar"
+        - $ref: "#/components/schemas/Befristet"
+        - $ref: "#/components/schemas/AutomatischeVerlaengerung"
       discriminator:
         propertyName: art
         mapping:
           JEDERZEIT_KUENDBAR: "#/components/schemas/JederzeitKuendbar"
+          BEFRISTET: "#/components/schemas/Befristet"
+          AUTOMATISCHE_VERLAENGERUNG: "#/components/schemas/AutomatischeVerlaengerung"
     JederzeitKuendbar:
+      description: Läuft, bis der Nutzer kündigt. Ein Vertrag mit diesem Laufzeitmodell ist eine Subscription.
       type: object
       additionalProperties: false
       required: [art]
@@ -182,6 +216,50 @@ components:
         art:
           type: string
           const: JEDERZEIT_KUENDBAR
+    Befristet:
+      description: Endet ohne Kündigung am Laufzeitende.
+      type: object
+      additionalProperties: false
+      required: [art, laufzeitMonate]
+      properties:
+        art:
+          type: string
+          const: BEFRISTET
+        laufzeitMonate:
+          $ref: "#/components/schemas/Monate"
+    AutomatischeVerlaengerung:
+      description: Verlängert sich um die Verlängerungsperiode, wenn nicht bis zum Kündigungsstichtag gekündigt wird.
+      type: object
+      additionalProperties: false
+      required: [art, laufzeitMonate, kuendigungsfrist, verlaengerungsperiodeMonate]
+      properties:
+        art:
+          type: string
+          const: AUTOMATISCHE_VERLAENGERUNG
+        laufzeitMonate:
+          $ref: "#/components/schemas/Monate"
+        kuendigungsfrist:
+          $ref: "#/components/schemas/Kuendigungsfrist"
+        verlaengerungsperiodeMonate:
+          $ref: "#/components/schemas/Monate"
+    Kuendigungsfrist:
+      type: object
+      additionalProperties: false
+      required: [menge, einheit]
+      properties:
+        menge:
+          description: Höchstens 100 Jahre, also 1200 Monate bzw. 5200 Wochen.
+          type: integer
+          minimum: 1
+          maximum: 5200
+        einheit:
+          type: string
+          enum: [WOCHEN, MONATE]
+    Monate:
+      description: Eine Dauer in Monaten, höchstens 100 Jahre.
+      type: integer
+      minimum: 1
+      maximum: 1200
     Gruppe:
       type: string
       enum: [SUBSCRIPTION, LAUFZEITVERTRAG]

@@ -6,6 +6,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -102,5 +104,85 @@ class ValidierungTest {
     fun `eine unlesbare Anfrage wird abgelehnt`() = waechterTest {
         assertEquals(HttpStatusCode.BadRequest, post("/vertraege", "{ kein json").status)
         assertEquals(HttpStatusCode.BadRequest, post("/vertraege", "[]").status)
+    }
+
+    @Test
+    fun `einmalig gibt es nur bei befristeten Verträgen`() = waechterTest {
+        assertEquals(
+            mapOf("zahlungsintervall" to "„Einmalig“ gibt es nur bei befristeten Verträgen."),
+            fehlerBeimErfassen(automatischeVerlaengerung(zahlungsintervall = "EINMALIG")),
+        )
+        assertEquals(HttpStatusCode.Created, post("/vertraege", befristet(zahlungsintervall = "EINMALIG")).status)
+    }
+
+    @Test
+    fun `die Laufzeit muss grösser als 0 sein`() = waechterTest {
+        assertEquals(
+            mapOf("laufzeitmodell.laufzeitMonate" to "Die Laufzeit muss grösser als 0 sein."),
+            fehlerBeimErfassen(befristet(laufzeitMonate = 0)),
+        )
+    }
+
+    @Test
+    fun `Kündigungsfrist und Verlängerungsperiode gibt es nur bei automatischer Verlängerung`() = waechterTest {
+        val laufzeitmodell = automatischeVerlaengerung().getValue("laufzeitmodell").jsonObject
+        val befristetMitFrist = befristet().mit(
+            "laufzeitmodell",
+            JsonObject(laufzeitmodell + ("art" to JsonPrimitive("BEFRISTET"))),
+        )
+
+        assertEquals(
+            mapOf(
+                "laufzeitmodell.kuendigungsfrist" to "Eine Kündigungsfrist gibt es nur bei automatischer Verlängerung.",
+                "laufzeitmodell.verlaengerungsperiodeMonate" to "Eine Verlängerungsperiode gibt es nur bei automatischer Verlängerung.",
+            ),
+            fehlerBeimErfassen(befristetMitFrist),
+        )
+    }
+
+    @Test
+    fun `eine Subscription hat keine Laufzeit und keine Kündigungsfrist`() = waechterTest {
+        val laufzeitmodell = automatischeVerlaengerung().getValue("laufzeitmodell").jsonObject
+        val subscriptionMitFrist = subscription().mit(
+            "laufzeitmodell",
+            JsonObject(laufzeitmodell + ("art" to JsonPrimitive("JEDERZEIT_KUENDBAR"))),
+        )
+
+        assertEquals(
+            mapOf(
+                "laufzeitmodell.laufzeitMonate" to "Eine Laufzeit gibt es nur bei Laufzeitverträgen.",
+                "laufzeitmodell.kuendigungsfrist" to "Eine Kündigungsfrist gibt es nur bei automatischer Verlängerung.",
+                "laufzeitmodell.verlaengerungsperiodeMonate" to "Eine Verlängerungsperiode gibt es nur bei automatischer Verlängerung.",
+            ),
+            fehlerBeimErfassen(subscriptionMitFrist),
+        )
+    }
+
+    @Test
+    fun `bei automatischer Verlängerung fehlen Kündigungsfrist und Verlängerungsperiode nicht`() = waechterTest {
+        val ohneAngaben = befristet(zahlungsintervall = "MONATLICH").mit(
+            "laufzeitmodell",
+            buildJsonObject {
+                put("art", "AUTOMATISCHE_VERLAENGERUNG")
+                put("laufzeitMonate", 12)
+                putJsonObject("kuendigungsfrist") { put("menge", 0) }
+            },
+        )
+
+        assertEquals(
+            mapOf(
+                "laufzeitmodell.kuendigungsfrist.menge" to "Die Kündigungsfrist muss grösser als 0 sein.",
+                "laufzeitmodell.kuendigungsfrist.einheit" to "Bitte Wochen oder Monate wählen.",
+                "laufzeitmodell.verlaengerungsperiodeMonate" to "Bitte eine Verlängerungsperiode angeben.",
+            ),
+            fehlerBeimErfassen(ohneAngaben),
+        )
+    }
+
+    @Test
+    fun `der Vertragsbeginn liegt in einem plausiblen Bereich`() = waechterTest {
+        val meldung = mapOf("vertragsbeginn" to "Der Vertragsbeginn muss zwischen 1900 und 2100 liegen.")
+        assertEquals(meldung, fehlerBeimErfassen(automatischeVerlaengerung(vertragsbeginn = "+999999-01-01")))
+        assertEquals(meldung, fehlerBeimErfassen(subscription().mit("vertragsbeginn", JsonPrimitive("1899-12-31"))))
     }
 }

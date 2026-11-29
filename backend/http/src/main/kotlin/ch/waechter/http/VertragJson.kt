@@ -1,68 +1,111 @@
 package ch.waechter.http
 
 import ch.waechter.fachschicht.Gruppe
+import ch.waechter.fachschicht.Kuendigungsfrist
 import ch.waechter.fachschicht.Laufzeitmodell
 import ch.waechter.fachschicht.Status
 import ch.waechter.fachschicht.Vertrag
 import ch.waechter.fachschicht.Zahlungsintervall
+import ch.waechter.fachschicht.auswerten
 import ch.waechter.fachschicht.betragVerstoss
+import ch.waechter.fachschicht.dauerVerstoss
+import ch.waechter.fachschicht.vertragsbeginnVerstoss
 import ch.waechter.fachschicht.zahlungsintervallVerstoss
-import ch.waechter.fachschicht.gruppe
-import ch.waechter.fachschicht.monatskosten
-import ch.waechter.fachschicht.status
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.json.JsonEncoder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonUnquotedLiteral
 import java.math.BigDecimal
 
-/** Ein Vertrag, wie ihn die API ausliefert: erfasste Fakten plus abgeleitete Werte. */
+/** Ein Vertrag, wie ihn die API ausliefert: erfasste Fakten plus die am Tag [heute] abgeleiteten Werte. */
 @Serializable
 data class VertragAntwort(
     val id: String,
     val name: String,
     val anbieter: String,
     val notiz: String?,
-    val vertragsbeginn: String,
+    val vertragsbeginn: LocalDate,
     @Serializable(with = FrankenSerializer::class) val betrag: BigDecimal,
     val zahlungsintervall: Zahlungsintervall,
-    val laufzeitmodell: LaufzeitmodellJson,
+    val laufzeitmodell: LaufzeitmodellAntwort,
     val gruppe: Gruppe,
     val status: Status,
+    val laufzeitende: LocalDate?,
+    val kuendigungsstichtag: LocalDate?,
+    val fortschritt: Double?,
     @Serializable(with = FrankenSerializer::class) val monatskosten: BigDecimal,
 ) {
-    constructor(v: Vertrag) : this(
-        id = v.id,
-        name = v.name,
-        anbieter = v.anbieter,
-        notiz = v.notiz,
-        vertragsbeginn = v.vertragsbeginn.toString(),
-        betrag = v.betrag,
-        zahlungsintervall = v.zahlungsintervall,
-        laufzeitmodell = LaufzeitmodellJson(
-            art = when (v.laufzeitmodell) {
-                Laufzeitmodell.JederzeitKuendbar -> "JEDERZEIT_KUENDBAR"
-            },
-        ),
-        gruppe = v.gruppe,
-        status = v.status,
-        monatskosten = v.monatskosten,
-    )
+    companion object {
+        fun von(v: Vertrag, heute: LocalDate): VertragAntwort {
+            val auswertung = v.auswerten(heute)
+            return VertragAntwort(
+                id = v.id,
+                name = v.name,
+                anbieter = v.anbieter,
+                notiz = v.notiz,
+                vertragsbeginn = v.vertragsbeginn,
+                betrag = v.betrag,
+                zahlungsintervall = v.zahlungsintervall,
+                laufzeitmodell = LaufzeitmodellAntwort.von(v.laufzeitmodell),
+                gruppe = auswertung.gruppe,
+                status = auswertung.status,
+                laufzeitende = auswertung.laufzeitende,
+                kuendigungsstichtag = auswertung.kuendigungsstichtag,
+                fortschritt = auswertung.fortschritt,
+                monatskosten = auswertung.monatskosten,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+@JsonClassDiscriminator("art")
+sealed interface LaufzeitmodellAntwort {
+    @Serializable
+    @SerialName("JEDERZEIT_KUENDBAR")
+    data object JederzeitKuendbar : LaufzeitmodellAntwort
+
+    @Serializable
+    @SerialName("BEFRISTET")
+    data class Befristet(val laufzeitMonate: Int) : LaufzeitmodellAntwort
+
+    @Serializable
+    @SerialName("AUTOMATISCHE_VERLAENGERUNG")
+    data class AutomatischeVerlaengerung(
+        val laufzeitMonate: Int,
+        val kuendigungsfrist: KuendigungsfristAntwort,
+        val verlaengerungsperiodeMonate: Int,
+    ) : LaufzeitmodellAntwort
+
+    companion object {
+        fun von(modell: Laufzeitmodell): LaufzeitmodellAntwort = when (modell) {
+            Laufzeitmodell.JederzeitKuendbar -> JederzeitKuendbar
+            is Laufzeitmodell.Befristet -> Befristet(modell.laufzeitMonate)
+            is Laufzeitmodell.AutomatischeVerlaengerung -> AutomatischeVerlaengerung(
+                laufzeitMonate = modell.laufzeitMonate,
+                kuendigungsfrist = KuendigungsfristAntwort(modell.kuendigungsfrist.menge, modell.kuendigungsfrist.einheit),
+                verlaengerungsperiodeMonate = modell.verlaengerungsperiodeMonate,
+            )
+        }
+    }
 }
 
 @Serializable
-data class LaufzeitmodellJson(val art: String? = null)
+data class KuendigungsfristAntwort(val menge: Int, val einheit: Kuendigungsfrist.Einheit)
 
 /**
- * Ein Vertrag, wie ihn der Client schickt. Alles ist optional, damit fehlende Angaben
- * als 422 mit Meldung pro Feld zurückkommen statt als unlesbare Anfrage.
+ * Ein Vertrag, wie ihn der Client schickt. Alles ist optional und Zahlen kommen roh an,
+ * damit fehlende oder unpassende Angaben als 422 mit Meldung pro Feld zurückkommen statt als unlesbare Anfrage.
  */
 @Serializable
 data class VertragEingabe(
@@ -72,7 +115,21 @@ data class VertragEingabe(
     val vertragsbeginn: String? = null,
     val betrag: JsonPrimitive? = null,
     val zahlungsintervall: String? = null,
-    val laufzeitmodell: LaufzeitmodellJson? = null,
+    val laufzeitmodell: LaufzeitmodellEingabe? = null,
+)
+
+@Serializable
+data class LaufzeitmodellEingabe(
+    val art: String? = null,
+    val laufzeitMonate: JsonPrimitive? = null,
+    val kuendigungsfrist: KuendigungsfristEingabe? = null,
+    val verlaengerungsperiodeMonate: JsonPrimitive? = null,
+)
+
+@Serializable
+data class KuendigungsfristEingabe(
+    val menge: JsonPrimitive? = null,
+    val einheit: String? = null,
 )
 
 sealed interface Pruefergebnis {
@@ -98,12 +155,14 @@ fun VertragEingabe.pruefen(id: String): Pruefergebnis {
         else -> runCatching { LocalDate.parse(text) }.getOrNull()
             ?: null.also { fehler["vertragsbeginn"] = "Der Vertragsbeginn ist kein gültiges Datum." }
     }
+    vertragsbeginn?.let(::vertragsbeginnVerstoss)?.let { fehler["vertragsbeginn"] = it }
 
     val betrag = when (val zahl = betrag) {
         null -> null.also { fehler["betrag"] = "Bitte einen Betrag angeben." }
         else -> zahl.takeUnless { it.isString }?.content?.toBigDecimalOrNull()
             ?: null.also { fehler["betrag"] = "Der Betrag muss eine Zahl sein." }
     }
+    betrag?.let(::betragVerstoss)?.let { fehler["betrag"] = it }
 
     val zahlungsintervall = when (zahlungsintervall) {
         null -> null.also { fehler["zahlungsintervall"] = "Bitte ein Zahlungsintervall wählen." }
@@ -111,13 +170,7 @@ fun VertragEingabe.pruefen(id: String): Pruefergebnis {
             ?: null.also { fehler["zahlungsintervall"] = "Dieses Zahlungsintervall gibt es nicht." }
     }
 
-    val laufzeitmodell = when (laufzeitmodell?.art) {
-        null -> null.also { fehler["laufzeitmodell.art"] = "Bitte ein Laufzeitmodell wählen." }
-        "JEDERZEIT_KUENDBAR" -> Laufzeitmodell.JederzeitKuendbar
-        else -> null.also { fehler["laufzeitmodell.art"] = "Dieses Laufzeitmodell gibt es nicht." }
-    }
-
-    betrag?.let(::betragVerstoss)?.let { fehler["betrag"] = it }
+    val laufzeitmodell = laufzeitmodell.pruefen(fehler)
     if (zahlungsintervall != null && laufzeitmodell != null) {
         zahlungsintervallVerstoss(zahlungsintervall, laufzeitmodell)?.let { fehler["zahlungsintervall"] = it }
     }
@@ -142,13 +195,93 @@ fun VertragEingabe.pruefen(id: String): Pruefergebnis {
     )
 }
 
+private const val LAUFZEITMODELL = "laufzeitmodell"
+
+/** Prüft das Laufzeitmodell samt den Angaben, die zu seiner Art gehören, und meldet die übrigen als fehl am Platz. */
+private fun LaufzeitmodellEingabe?.pruefen(fehler: MutableMap<String, String>): Laufzeitmodell? {
+    val eingabe = this
+    val vorher = fehler.size
+    val modell = when (eingabe?.art) {
+        null -> null.also { fehler["$LAUFZEITMODELL.art"] = "Bitte ein Laufzeitmodell wählen." }
+        "JEDERZEIT_KUENDBAR" -> {
+            if (eingabe.laufzeitMonate != null) {
+                fehler["$LAUFZEITMODELL.laufzeitMonate"] = "Eine Laufzeit gibt es nur bei Laufzeitverträgen."
+            }
+            eingabe.nurBeiAutomatischerVerlaengerung(fehler)
+            Laufzeitmodell.JederzeitKuendbar
+        }
+        "BEFRISTET" -> {
+            val laufzeit = eingabe.laufzeitMonate(fehler)
+            eingabe.nurBeiAutomatischerVerlaengerung(fehler)
+            laufzeit?.let { Laufzeitmodell.Befristet(it) }
+        }
+        "AUTOMATISCHE_VERLAENGERUNG" -> {
+            val laufzeit = eingabe.laufzeitMonate(fehler)
+            val frist = eingabe.kuendigungsfrist.pruefen(fehler)
+            val periode = monate(
+                eingabe.verlaengerungsperiodeMonate, "$LAUFZEITMODELL.verlaengerungsperiodeMonate",
+                "Die Verlängerungsperiode", "Bitte eine Verlängerungsperiode angeben.", fehler,
+            )
+            if (laufzeit != null && frist != null && periode != null) {
+                Laufzeitmodell.AutomatischeVerlaengerung(laufzeit, frist, periode)
+            } else {
+                null
+            }
+        }
+        else -> null.also { fehler["$LAUFZEITMODELL.art"] = "Dieses Laufzeitmodell gibt es nicht." }
+    }
+    return modell.takeIf { fehler.size == vorher }
+}
+
+private fun LaufzeitmodellEingabe.laufzeitMonate(fehler: MutableMap<String, String>) =
+    monate(laufzeitMonate, "$LAUFZEITMODELL.laufzeitMonate", "Die Laufzeit", "Bitte eine Laufzeit angeben.", fehler)
+
+private fun LaufzeitmodellEingabe.nurBeiAutomatischerVerlaengerung(fehler: MutableMap<String, String>) {
+    if (kuendigungsfrist != null) {
+        fehler["$LAUFZEITMODELL.kuendigungsfrist"] = "Eine Kündigungsfrist gibt es nur bei automatischer Verlängerung."
+    }
+    if (verlaengerungsperiodeMonate != null) {
+        fehler["$LAUFZEITMODELL.verlaengerungsperiodeMonate"] = "Eine Verlängerungsperiode gibt es nur bei automatischer Verlängerung."
+    }
+}
+
+private fun KuendigungsfristEingabe?.pruefen(fehler: MutableMap<String, String>): Kuendigungsfrist? {
+    val feld = "$LAUFZEITMODELL.kuendigungsfrist"
+    if (this == null) {
+        fehler[feld] = "Bitte eine Kündigungsfrist angeben."
+        return null
+    }
+    val einheit = Kuendigungsfrist.Einheit.entries.firstOrNull { it.name == einheit }
+    if (einheit == null) fehler["$feld.einheit"] = "Bitte Wochen oder Monate wählen."
+    val menge = ganzzahl(menge, "$feld.menge", "Die Kündigungsfrist", "Bitte eine Kündigungsfrist angeben.", fehler)
+        ?.takeIf { m -> dauerVerstoss("Die Kündigungsfrist", m, einheit ?: Kuendigungsfrist.Einheit.MONATE)?.also { fehler["$feld.menge"] = it } == null }
+    return if (menge != null && einheit != null) Kuendigungsfrist(menge, einheit) else null
+}
+
+/** Eine Dauer in Monaten: vorhanden, ganzzahlig, fachlich zulässig. */
+private fun monate(
+    wert: JsonPrimitive?,
+    feld: String,
+    bezeichnung: String,
+    fehlt: String,
+    fehler: MutableMap<String, String>,
+): Int? = ganzzahl(wert, feld, bezeichnung, fehlt, fehler)
+    ?.takeIf { m -> dauerVerstoss(bezeichnung, m)?.also { fehler[feld] = it } == null }
+
+private fun ganzzahl(wert: JsonPrimitive?, feld: String, bezeichnung: String, fehlt: String, fehler: MutableMap<String, String>): Int? =
+    when (wert) {
+        null -> null.also { fehler[feld] = fehlt }
+        else -> wert.takeUnless { it.isString }?.content?.toIntOrNull()
+            ?: null.also { fehler[feld] = "$bezeichnung muss eine ganze Zahl sein." }
+    }
+
 @Serializable
 data class Fehler(val meldung: String)
 
 @Serializable
 data class Validierungsfehler(val fehler: Map<String, String>)
 
-/** Schreibt Frankenbeträge als JSON-Zahl mit zwei Nachkommastellen, ohne Umweg über Double. */
+/** Schreibt Frankenbeträge als JSON-Zahl mit zwei Nachkommastellen, ohne Umweg über Double. Nur für Antworten. */
 object FrankenSerializer : KSerializer<BigDecimal> {
     override val descriptor = PrimitiveSerialDescriptor("Franken", PrimitiveKind.DOUBLE)
 

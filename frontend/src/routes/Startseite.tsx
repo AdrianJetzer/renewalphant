@@ -8,7 +8,9 @@ import { buttonVariants } from '@/components/ui/button';
 
 export function Startseite() {
   const vertraege = useQuery(vertraegeAbfrage);
-  const subscriptions = vertraege.data?.filter((v) => v.gruppe === 'SUBSCRIPTION' && v.status !== 'BEENDET') ?? [];
+  const laufend = vertraege.data?.filter((v) => v.status !== 'BEENDET') ?? [];
+  const subscriptions = laufend.filter((v) => v.gruppe === 'SUBSCRIPTION');
+  const laufzeitvertraege = laufend.filter((v) => v.gruppe === 'LAUFZEITVERTRAG');
 
   return (
     <div className="mx-auto min-h-screen max-w-4xl px-5 pb-36 sm:px-8">
@@ -20,6 +22,7 @@ export function Startseite() {
           <>
             <Kostenleiste vertraege={vertraege.data} />
             {subscriptions.length > 0 && <Liste titel="Subscriptions" vertraege={subscriptions} />}
+            {laufzeitvertraege.length > 0 && <Liste titel="Verträge" vertraege={laufzeitvertraege} />}
             <div className="mt-12">
               <Link to="/vertraege/neu" className={buttonVariants({ variant: 'outline' })}>
                 Vertrag erfassen

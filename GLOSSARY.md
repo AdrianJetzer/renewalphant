@@ -36,6 +36,10 @@ Laufzeitmodell mit festem Laufzeitende, zu dem der Vertrag ohne Kündigung endet
 Laufzeitmodell mit Laufzeitende, Kündigungsfrist und Verlängerungsperiode. Ohne rechtzeitige Kündigung verlängert sich der Vertrag um die Verlängerungsperiode.
 _Avoid_: Knebelvertrag, stillschweigende Verlängerung
 
+**Laufzeit**:
+Die Dauer der ersten Periode eines befristeten Vertrags oder eines Vertrags mit automatischer Verlängerung, in Monaten. Vertragsbeginn plus Laufzeit ergibt das erste Laufzeitende.
+_Avoid_: Vertragsdauer, Mindestlaufzeit
+
 **Verlängerungsperiode**:
 Der feste Zeitraum, um den sich ein Vertrag mit automatischer Verlängerung verlängert, wenn er nicht rechtzeitig gekündigt wird.
 _Avoid_: Verlängerungszeitraum, Folgelaufzeit
@@ -56,6 +60,9 @@ _Avoid_: Vertragsende, Ablaufdatum
 **Kündigungsstichtag**:
 Der letzte Tag, an dem eine Kündigung beim Anbieter eingegangen sein muss, damit ein Vertrag mit automatischer Verlängerung zum Laufzeitende endet. Er liegt auf demselben Kalendertag wie das Laufzeitende, nur um die Kündigungsfrist früher (Laufzeitende 13.01.2027, 3 Monate → 13.10.2026). Gibt es diesen Tag im Zielmonat nicht, gilt der letzte Tag dieses Monats (31.05. minus 3 Monate → 28.02. bzw. 29.02.).
 _Avoid_: Stichtag, Deadline, Kündigungsdatum
+
+**Fortschritt**:
+Wie viel Zeit bis zum nächsten Kündigungsstichtag schon vergangen ist, gezählt ab dem vorherigen Kündigungsstichtag (in der ersten Periode ab dem Vertragsbeginn). Bei befristeten Verträgen vom Vertragsbeginn bis zum Laufzeitende. Die Startseite zeigt ihn als Linie in der Vertragsfarbe.
 
 **Anbieter**:
 Das Unternehmen, mit dem ein Vertrag besteht und bei dem gekündigt wird.

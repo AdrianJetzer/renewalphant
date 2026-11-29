@@ -12,3 +12,5 @@ export type Vertrag = Readable<Schemas['Vertrag']>;
 /** Ein Vertrag, wie ihn der Client schickt: ohne die nur lesbaren Felder. */
 export type VertragEingabe = Writable<Schemas['Vertrag']>;
 export type Zahlungsintervall = Schemas['Zahlungsintervall'];
+export type Laufzeitmodell = Writable<Schemas['Laufzeitmodell']>;
+export type Kuendigungsfrist = Schemas['Kuendigungsfrist'];

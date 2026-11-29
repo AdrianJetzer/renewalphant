@@ -10,6 +10,12 @@ export const chf = (betrag: number) => chfFormat.format(betrag);
 /** „CHF 1'068“ */
 export const chfRund = (betrag: number) => chfRundFormat.format(betrag);
 
+/** „15.12.2026“ */
+export const datum = (iso: string) => {
+  const [jahr, monat, tag] = iso.split('-');
+  return `${tag}.${monat}.${jahr}`;
+};
+
 /** „Sonntag, 29. November“ */
 export const wochentagLang = (d: Date) =>
   new Intl.DateTimeFormat('de-CH', { weekday: 'long', day: 'numeric', month: 'long', timeZone: ZEITZONE }).format(d);
@@ -25,11 +31,16 @@ export const ZAHLUNGSINTERVALL: Record<Zahlungsintervall, string> = {
   EINMALIG: 'einmalig',
 };
 
-/** Kurzinfo unter dem Namen, z. B. „jederzeit kündbar · monatlich“. */
+/** Kurzinfo unter dem Namen, z. B. „jederzeit kündbar · monatlich“ oder „kündbar bis 15.12.2026“. */
 export function kurzinfo(v: Vertrag): string {
+  if (v.status === 'BEENDET') return 'beendet';
   switch (v.laufzeitmodell.art) {
     case 'JEDERZEIT_KUENDBAR':
       return `jederzeit kündbar · ${ZAHLUNGSINTERVALL[v.zahlungsintervall]}`;
+    case 'BEFRISTET':
+      return `läuft aus am ${datum(v.laufzeitende!)}`;
+    case 'AUTOMATISCHE_VERLAENGERUNG':
+      return `kündbar bis ${datum(v.kuendigungsstichtag!)}`;
   }
 }
 

@@ -1,5 +1,6 @@
 package ch.waechter.persistenz
 
+import ch.waechter.fachschicht.Kuendigungsfrist
 import ch.waechter.fachschicht.Laufzeitmodell
 import ch.waechter.fachschicht.Vertrag
 import ch.waechter.fachschicht.Zahlungsintervall
@@ -24,6 +25,10 @@ private object VertragTabelle : Table("vertrag") {
     val betragRappen = long("betrag_rappen")
     val zahlungsintervall = text("zahlungsintervall")
     val laufzeitmodell = text("laufzeitmodell")
+    val laufzeitMonate = integer("laufzeit_monate").nullable()
+    val kuendigungsfristMenge = integer("kuendigungsfrist_menge").nullable()
+    val kuendigungsfristEinheit = text("kuendigungsfrist_einheit").nullable()
+    val verlaengerungsperiodeMonate = integer("verlaengerungsperiode_monate").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -59,9 +64,21 @@ private fun UpdateBuilder<*>.fakten(v: Vertrag) {
     this[VertragTabelle.vertragsbeginn] = v.vertragsbeginn.toString()
     this[VertragTabelle.betragRappen] = v.betrag.movePointRight(2).longValueExact()
     this[VertragTabelle.zahlungsintervall] = v.zahlungsintervall.name
-    this[VertragTabelle.laufzeitmodell] = when (v.laufzeitmodell) {
+    val modell = v.laufzeitmodell
+    this[VertragTabelle.laufzeitmodell] = when (modell) {
         Laufzeitmodell.JederzeitKuendbar -> "JEDERZEIT_KUENDBAR"
+        is Laufzeitmodell.Befristet -> "BEFRISTET"
+        is Laufzeitmodell.AutomatischeVerlaengerung -> "AUTOMATISCHE_VERLAENGERUNG"
     }
+    this[VertragTabelle.laufzeitMonate] = when (modell) {
+        Laufzeitmodell.JederzeitKuendbar -> null
+        is Laufzeitmodell.Befristet -> modell.laufzeitMonate
+        is Laufzeitmodell.AutomatischeVerlaengerung -> modell.laufzeitMonate
+    }
+    val automatisch = modell as? Laufzeitmodell.AutomatischeVerlaengerung
+    this[VertragTabelle.kuendigungsfristMenge] = automatisch?.kuendigungsfrist?.menge
+    this[VertragTabelle.kuendigungsfristEinheit] = automatisch?.kuendigungsfrist?.einheit?.name
+    this[VertragTabelle.verlaengerungsperiodeMonate] = automatisch?.verlaengerungsperiodeMonate
 }
 
 private fun ResultRow.zuVertrag() = Vertrag(
@@ -72,8 +89,19 @@ private fun ResultRow.zuVertrag() = Vertrag(
     vertragsbeginn = LocalDate.parse(this[VertragTabelle.vertragsbeginn]),
     betrag = BigDecimal.valueOf(this[VertragTabelle.betragRappen], 2),
     zahlungsintervall = Zahlungsintervall.valueOf(this[VertragTabelle.zahlungsintervall]),
-    laufzeitmodell = when (val art = this[VertragTabelle.laufzeitmodell]) {
-        "JEDERZEIT_KUENDBAR" -> Laufzeitmodell.JederzeitKuendbar
-        else -> error("Unbekanntes Laufzeitmodell in der Datenbank: $art")
-    },
+    laufzeitmodell = zuLaufzeitmodell(),
 )
+
+private fun ResultRow.zuLaufzeitmodell(): Laufzeitmodell = when (val art = this[VertragTabelle.laufzeitmodell]) {
+    "JEDERZEIT_KUENDBAR" -> Laufzeitmodell.JederzeitKuendbar
+    "BEFRISTET" -> Laufzeitmodell.Befristet(laufzeitMonate = this[VertragTabelle.laufzeitMonate]!!)
+    "AUTOMATISCHE_VERLAENGERUNG" -> Laufzeitmodell.AutomatischeVerlaengerung(
+        laufzeitMonate = this[VertragTabelle.laufzeitMonate]!!,
+        kuendigungsfrist = Kuendigungsfrist(
+            menge = this[VertragTabelle.kuendigungsfristMenge]!!,
+            einheit = Kuendigungsfrist.Einheit.valueOf(this[VertragTabelle.kuendigungsfristEinheit]!!),
+        ),
+        verlaengerungsperiodeMonate = this[VertragTabelle.verlaengerungsperiodeMonate]!!,
+    )
+    else -> error("Unbekanntes Laufzeitmodell in der Datenbank: $art")
+}

@@ -144,3 +144,47 @@ fun subscription(
     put("zahlungsintervall", zahlungsintervall)
     putJsonObject("laufzeitmodell") { put("art", "JEDERZEIT_KUENDBAR") }
 }
+
+/** Ein gültiger Vertrag mit automatischer Verlängerung (Kündigungsfrist in Monaten, sofern nicht anders angegeben). */
+fun automatischeVerlaengerung(
+    vertragsbeginn: String = "2026-01-13",
+    laufzeitMonate: Int = 12,
+    kuendigungsfrist: Int = 3,
+    einheit: String = "MONATE",
+    verlaengerungsperiodeMonate: Int = 12,
+    betrag: Number = 89,
+    zahlungsintervall: String = "MONATLICH",
+): JsonObject = buildJsonObject {
+    put("name", "Fitnesspark")
+    put("anbieter", "Fitnesspark Zürich")
+    put("vertragsbeginn", vertragsbeginn)
+    put("betrag", betrag)
+    put("zahlungsintervall", zahlungsintervall)
+    putJsonObject("laufzeitmodell") {
+        put("art", "AUTOMATISCHE_VERLAENGERUNG")
+        put("laufzeitMonate", laufzeitMonate)
+        putJsonObject("kuendigungsfrist") {
+            put("menge", kuendigungsfrist)
+            put("einheit", einheit)
+        }
+        put("verlaengerungsperiodeMonate", verlaengerungsperiodeMonate)
+    }
+}
+
+/** Ein gültiger befristeter Vertrag. */
+fun befristet(
+    vertragsbeginn: String = "2025-12-21",
+    laufzeitMonate: Int = 12,
+    betrag: Number = 590,
+    zahlungsintervall: String = "EINMALIG",
+): JsonObject = buildJsonObject {
+    put("name", "Boulderhalle Jahreskarte")
+    put("anbieter", "Boulderhalle Zürich")
+    put("vertragsbeginn", vertragsbeginn)
+    put("betrag", betrag)
+    put("zahlungsintervall", zahlungsintervall)
+    putJsonObject("laufzeitmodell") {
+        put("art", "BEFRISTET")
+        put("laufzeitMonate", laufzeitMonate)
+    }
+}
