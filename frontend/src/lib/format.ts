@@ -38,6 +38,7 @@ export const tageWort = (tage: number) => (tage === 1 ? 'Tag' : 'Tage');
 export const EREIGNIS: Record<Ereignis['art'], string> = {
   KUENDIGUNGSSTICHTAG: 'kündbar bis',
   LAUFZEITENDE: 'läuft aus',
+  LAUFZEITENDE_MIT_VERLAENGERUNG: 'verlängert sich',
   KUENDIGUNGSTERMIN: 'endet',
 };
 

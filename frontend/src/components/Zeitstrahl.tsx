@@ -59,6 +59,11 @@ export function Zeitstrahl({ ereignisse, heute }: { ereignisse: Ereignis[]; heut
               {monatKurz(m.iso)}
             </span>
           ))}
+        {platziert.length === 0 && (
+          <p className="absolute text-sm text-muted-foreground" style={{ left: 0, top: LINIE + 40 }}>
+            In den nächsten 12 Monaten steht nichts an.
+          </p>
+        )}
         {platziert.map((e) => (
           <span
             key={`punkt-${e.vertragId}-${e.art}`}

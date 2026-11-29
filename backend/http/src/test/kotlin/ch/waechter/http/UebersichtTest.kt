@@ -45,7 +45,15 @@ class UebersichtTest {
             assertEquals("1068.00", verlaengerung.text("kosten"))
             assertEquals(JsonNull, uebersicht.getValue("fristen").jsonArray[1].jsonObject["verlaengerung"])
 
-            assertEquals(uebersicht.liste("fristen"), uebersicht.liste("ereignisse"))
+            // Auf dem Zeitstrahl kommt bei automatischer Verlängerung das Laufzeitende dazu; es ist keine Frist.
+            assertEquals(
+                listOf(
+                    "Fitnesspark · KUENDIGUNGSSTICHTAG · 2026-10-13 · 16 · dringend",
+                    "Boulderhalle Jahreskarte · LAUFZEITENDE · 2026-12-21 · 85 · ruhig",
+                    "Fitnesspark · LAUFZEITENDE_MIT_VERLAENGERUNG · 2027-01-13 · 108 · ruhig",
+                ),
+                uebersicht.liste("ereignisse"),
+            )
 
             val kosten = uebersicht.getValue("kosten").jsonObject
             assertEquals("157.07", kosten.text("monat"))
@@ -97,6 +105,56 @@ class UebersichtTest {
             val kosten = uebersicht.getValue("kosten").jsonObject
             assertEquals("89.00", kosten.text("monat"))
             assertEquals("0", kosten.text("anzahlAktiv"))
+        }
+
+    @Test
+    fun `nach dem verpassten Kündigungsstichtag zeigt der Zeitstrahl das bevorstehende Laufzeitende und den nächsten Stichtag`() =
+        waechterTest(jetzt = Instant.parse("2026-12-20T08:00:00Z")) {
+            // Kündigungsstichtag 13.10.2026 verpasst: Der Vertrag verlängert sich am 13.01.2027, kündbar bis 13.10.2027.
+            post("/vertraege", automatischeVerlaengerung(vertragsbeginn = "2026-01-13"))
+
+            val uebersicht = get("/uebersicht").objekt()
+
+            // Das Laufzeitende ist keine Frist und darum nie dringend, auch innerhalb der Vorlaufzeit.
+            assertEquals(
+                listOf(
+                    "Fitnesspark · LAUFZEITENDE_MIT_VERLAENGERUNG · 2027-01-13 · 24 · ruhig",
+                    "Fitnesspark · KUENDIGUNGSSTICHTAG · 2027-10-13 · 297 · ruhig",
+                ),
+                uebersicht.liste("ereignisse"),
+            )
+            assertEquals(listOf("Fitnesspark · KUENDIGUNGSSTICHTAG · 2027-10-13 · 297 · ruhig"), uebersicht.liste("fristen"))
+        }
+
+    @Test
+    fun `ist die Kündigungsfrist länger als die Verlängerungsperiode, ist das nächste Laufzeitende das früheste noch bevorstehende`() =
+        waechterTest(jetzt = Instant.parse("2026-12-20T08:00:00Z")) {
+            // Laufzeitenden 13.01., 13.02., 13.03.2027 …; mit 3 Monaten Frist ist erst der Stichtag 13.01.2027 (für 13.04.) noch offen.
+            post("/vertraege", automatischeVerlaengerung(vertragsbeginn = "2026-01-13", verlaengerungsperiodeMonate = 1))
+
+            val uebersicht = get("/uebersicht").objekt()
+
+            assertEquals(
+                listOf(
+                    "Fitnesspark · KUENDIGUNGSSTICHTAG · 2027-01-13 · 24 · dringend",
+                    "Fitnesspark · LAUFZEITENDE_MIT_VERLAENGERUNG · 2027-01-13 · 24 · ruhig",
+                ),
+                uebersicht.liste("ereignisse"),
+            )
+        }
+
+    @Test
+    fun `am Laufzeitende selbst steht es mit 0 Tagen auf dem Zeitstrahl`() =
+        waechterTest(jetzt = Instant.parse("2027-01-13T08:00:00Z")) {
+            post("/vertraege", automatischeVerlaengerung(vertragsbeginn = "2026-01-13"))
+
+            assertEquals(
+                listOf(
+                    "Fitnesspark · LAUFZEITENDE_MIT_VERLAENGERUNG · 2027-01-13 · 0 · ruhig",
+                    "Fitnesspark · KUENDIGUNGSSTICHTAG · 2027-10-13 · 273 · ruhig",
+                ),
+                get("/uebersicht").objekt().liste("ereignisse"),
+            )
         }
 
     @Test

@@ -28,7 +28,7 @@ export function Startseite() {
         {laufend.length > 0 && (
           <>
             {u && <Kopfkarte fristen={u.fristen} />}
-            {!!u?.ereignisse.length && (
+            {u && (
               <section className="mt-16">
                 <h2 className="font-serif text-[34px] leading-none">Die nächsten 12 Monate</h2>
                 <Zeitstrahl ereignisse={u.ereignisse} heute={u.heute} />

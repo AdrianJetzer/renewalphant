@@ -12,7 +12,7 @@ import java.math.BigDecimal
  */
 data class Uebersicht(val heute: LocalDate, val fristen: List<Ereignis>, val ereignisse: List<Ereignis>, val kosten: Kosten)
 
-/** Ein Tag auf dem Zeitstrahl. Ist [art] ein Kündigungsstichtag oder ein Laufzeitende, ist es zugleich eine Frist. */
+/** Ein Tag auf dem Zeitstrahl. Ist es ein Kündigungsstichtag oder das Laufzeitende eines befristeten Vertrags, ist es zugleich eine Frist. */
 data class Ereignis(
     val vertrag: Vertrag,
     val art: Art,
@@ -22,7 +22,16 @@ data class Ereignis(
     /** Was passiert, wenn der Kündigungsstichtag verstreicht. Nur bei Kündigungsstichtagen. */
     val verlaengerung: Verlaengerung?,
 ) {
-    enum class Art(val istFrist: Boolean) { KUENDIGUNGSSTICHTAG(true), LAUFZEITENDE(true), KUENDIGUNGSTERMIN(false) }
+    enum class Art(val istFrist: Boolean) {
+        KUENDIGUNGSSTICHTAG(true),
+
+        /** Laufzeitende eines befristeten Vertrags. */
+        LAUFZEITENDE(true),
+
+        /** Laufzeitende eines Vertrags mit automatischer Verlängerung: Ohne Kündigung verlängert er sich an diesem Tag. */
+        LAUFZEITENDE_MIT_VERLAENGERUNG(false),
+        KUENDIGUNGSTERMIN(false),
+    }
 }
 
 /** Das Laufzeitende nach einer Verlängerung und was sie kostet (Monatskosten × Verlängerungsperiode). */
@@ -40,7 +49,7 @@ data class Kosten(
 /** Dringend ist eine Frist innerhalb der längsten Vorlaufzeit ihrer Art. */
 fun uebersicht(vertraege: List<Vertrag>, heute: LocalDate, vorlaufzeiten: Vorlaufzeiten = Vorlaufzeiten()): Uebersicht {
     val ausgewertet = vertraege.map { it to it.auswerten(heute) }.filter { (_, a) -> a.status != Status.BEENDET }
-    val alle = ausgewertet.mapNotNull { (v, a) -> v.ereignis(a, heute, vorlaufzeiten) }
+    val alle = ausgewertet.flatMap { (v, a) -> v.ereignisse(a, heute, vorlaufzeiten) }
         .sortedWith(compareBy({ it.datum }, { it.vertrag.name }))
     val horizont = heute.plus(12, DateTimeUnit.MONTH)
     return Uebersicht(
@@ -51,18 +60,24 @@ fun uebersicht(vertraege: List<Vertrag>, heute: LocalDate, vorlaufzeiten: Vorlau
     )
 }
 
-/** Das nächste Ereignis eines nicht beendeten Vertrags: Kündigungstermin, sonst Kündigungsstichtag bzw. Laufzeitende. */
-private fun Vertrag.ereignis(a: Auswertung, heute: LocalDate, vorlaufzeiten: Vorlaufzeiten): Ereignis? {
+/**
+ * Die nächsten Ereignisse eines nicht beendeten Vertrags: gekündigt nur der Kündigungstermin, bei automatischer Verlängerung
+ * der Kündigungsstichtag und das Laufzeitende, bei befristeten Verträgen das Laufzeitende.
+ */
+private fun Vertrag.ereignisse(a: Auswertung, heute: LocalDate, vorlaufzeiten: Vorlaufzeiten): List<Ereignis> {
     fun ereignis(art: Ereignis.Art, datum: LocalDate, verlaengerung: Verlaengerung? = null): Ereignis {
         val tage = heute.daysUntil(datum)
         return Ereignis(this, art, datum, tage, dringend = vorlaufzeiten.dringendBis(art)?.let { tage <= it } == true, verlaengerung)
     }
     val modell = laufzeitmodell
     return when {
-        kuendigung != null -> ereignis(Ereignis.Art.KUENDIGUNGSTERMIN, kuendigung.kuendigungstermin)
-        a.kuendigungsstichtag != null -> ereignis(Ereignis.Art.KUENDIGUNGSSTICHTAG, a.kuendigungsstichtag, verlaengerung(a))
-        modell is Laufzeitmodell.Befristet && a.laufzeitende != null -> ereignis(Ereignis.Art.LAUFZEITENDE, a.laufzeitende)
-        else -> null
+        kuendigung != null -> listOf(ereignis(Ereignis.Art.KUENDIGUNGSTERMIN, kuendigung.kuendigungstermin))
+        a.kuendigungsstichtag != null -> listOfNotNull(
+            ereignis(Ereignis.Art.KUENDIGUNGSSTICHTAG, a.kuendigungsstichtag, verlaengerung(a)),
+            a.naechstesLaufzeitende?.let { ereignis(Ereignis.Art.LAUFZEITENDE_MIT_VERLAENGERUNG, it) },
+        )
+        modell is Laufzeitmodell.Befristet && a.laufzeitende != null -> listOf(ereignis(Ereignis.Art.LAUFZEITENDE, a.laufzeitende))
+        else -> emptyList()
     }
 }
 
@@ -86,8 +101,8 @@ private fun kosten(nichtBeendet: List<Auswertung>): Kosten {
 }
 
 /** Bis wie viele Tage vor einer Frist dieser Art sie dringend ist; null, wenn das Ereignis keine Frist ist. */
-private fun Vorlaufzeiten.dringendBis(art: Ereignis.Art): Int? = when (art) {
-    Ereignis.Art.KUENDIGUNGSSTICHTAG -> kuendigungserinnerung.maxOrNull()
-    Ereignis.Art.LAUFZEITENDE -> ablaufbenachrichtigung.maxOrNull()
-    Ereignis.Art.KUENDIGUNGSTERMIN -> null
+private fun Vorlaufzeiten.dringendBis(art: Ereignis.Art): Int? = when {
+    !art.istFrist -> null
+    art == Ereignis.Art.KUENDIGUNGSSTICHTAG -> kuendigungserinnerung.maxOrNull()
+    else -> ablaufbenachrichtigung.maxOrNull()
 }

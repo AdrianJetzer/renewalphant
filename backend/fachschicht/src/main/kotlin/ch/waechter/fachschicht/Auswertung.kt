@@ -17,6 +17,11 @@ data class Auswertung(
     /** Das Laufzeitende, falls der Kündigungsstichtag verstreicht. Nur zusammen mit einem Kündigungsstichtag. */
     val laufzeitendeNachVerlaengerung: LocalDate?,
     /**
+     * Das nächste Laufzeitende ab heute, an dem sich ein ungekündigter Vertrag mit automatischer Verlängerung verlängert.
+     * Sind Kündigungsstichtage schon verpasst, ist das das Ende einer früheren Periode, nicht [laufzeitende].
+     */
+    val naechstesLaufzeitende: LocalDate?,
+    /**
      * Wie viel Zeit bis zum Kündigungsstichtag vergangen ist, gezählt ab dem vorherigen Kündigungsstichtag
      * (in der ersten Periode ab dem Vertragsbeginn). Bei befristeten Verträgen vom Vertragsbeginn bis zum Laufzeitende. 0 bis 1.
      */
@@ -39,6 +44,7 @@ fun Vertrag.auswerten(heute: LocalDate): Auswertung {
         laufzeitende = periode?.laufzeitende,
         kuendigungsstichtag = periode?.kuendigungsstichtag,
         laufzeitendeNachVerlaengerung = periode?.laufzeitendeNachVerlaengerung,
+        naechstesLaufzeitende = periode?.naechstesLaufzeitende,
         // Gekündigt gibt es keinen Kündigungsstichtag mehr; befristet läuft der Fortschritt bis zum Laufzeitende weiter.
         fortschritt = periode?.takeIf { kuendigung == null || laufzeitmodell is Laufzeitmodell.Befristet }
             ?.let { fortschritt(von = it.fortschrittAb, bis = it.kuendigungsstichtag ?: it.laufzeitende, heute = heute) },
@@ -66,6 +72,7 @@ private data class Periode(
     val laufzeitende: LocalDate,
     val kuendigungsstichtag: LocalDate? = null,
     val laufzeitendeNachVerlaengerung: LocalDate? = null,
+    val naechstesLaufzeitende: LocalDate? = null,
 )
 
 private fun Vertrag.aktuellePeriode(heute: LocalDate): Periode? = when (val modell = laufzeitmodell) {
@@ -90,7 +97,10 @@ private fun Vertrag.aktuellePeriode(heute: LocalDate): Periode? = when (val mode
         if (termin != null) {
             Periode(fortschrittAb, ende)
         } else {
-            Periode(fortschrittAb, ende, ende.minus(modell.kuendigungsfrist), laufzeitende(verlaengerungen + 1))
+            // Nach verpassten Stichtagen stehen die Enden früherer Perioden womöglich noch bevor (bei einer Kündigungsfrist
+            // länger als die Verlängerungsperiode sogar mehrere): Das früheste davon ist das nächste Laufzeitende.
+            val naechstesLaufzeitende = (0..verlaengerungen).map(::laufzeitende).first { it >= heute }
+            Periode(fortschrittAb, ende, ende.minus(modell.kuendigungsfrist), laufzeitende(verlaengerungen + 1), naechstesLaufzeitende)
         }
     }
 }

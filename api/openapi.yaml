@@ -605,7 +605,10 @@ components:
           items:
             $ref: "#/components/schemas/Frist"
         ereignisse:
-          description: Pro Vertrag das nächste Ereignis (Frist oder Kündigungstermin), sofern es in den nächsten 12 Monaten liegt, das nächste zuerst.
+          description: >-
+            Die Ereignisse der nächsten 12 Monate, das nächste zuerst. Pro Vertrag je nach Laufzeitmodell und Status:
+            bei automatischer Verlängerung der nächste Kündigungsstichtag und das nächste Laufzeitende (LAUFZEITENDE_MIT_VERLAENGERUNG),
+            bei befristeten Verträgen das Laufzeitende, bei gekündigten Verträgen nur der Kündigungstermin.
           type: array
           items:
             $ref: "#/components/schemas/Ereignis"
@@ -662,8 +665,11 @@ components:
         name:
           type: string
         art:
+          description: >-
+            KUENDIGUNGSSTICHTAG und LAUFZEITENDE (befristet) sind Fristen. LAUFZEITENDE_MIT_VERLAENGERUNG ist das Laufzeitende eines Vertrags
+            mit automatischer Verlängerung, an dem er sich ohne Kündigung verlängert; keine Frist.
           type: string
-          enum: [KUENDIGUNGSSTICHTAG, LAUFZEITENDE, KUENDIGUNGSTERMIN]
+          enum: [KUENDIGUNGSSTICHTAG, LAUFZEITENDE, LAUFZEITENDE_MIT_VERLAENGERUNG, KUENDIGUNGSTERMIN]
         datum:
           type: string
           format: date
@@ -671,7 +677,7 @@ components:
           type: integer
           minimum: 0
         dringend:
-          description: Eine Frist innerhalb der Vorlaufzeit. Ein Kündigungstermin ist nie dringend.
+          description: Eine Frist innerhalb der Vorlaufzeit. Ein Ereignis, das keine Frist ist, ist nie dringend.
           type: boolean
     Kosten:
       description: Die Kosten aller nicht beendeten Verträge, in CHF.
