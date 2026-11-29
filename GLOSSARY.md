@@ -72,7 +72,7 @@ _Avoid_: Deadline, Termin
 Eine Frist ist dringend, wenn sie innerhalb der längsten Vorlaufzeit ihrer Art liegt: bei einem Kündigungsstichtag der für die Kündigungserinnerung, bei einem Laufzeitende der für die Ablaufbenachrichtigung. Die Startseite hebt sie violett hervor.
 
 **Ereignis**:
-Ein Tag auf dem Zeitstrahl der Startseite: eine Frist oder der Kündigungstermin eines gekündigten Vertrags. Pro Vertrag zeigt sie nur das nächste, damit monatlich verlängerte Verträge den Zeitstrahl nicht füllen.
+Ein Tag auf dem Zeitstrahl der Startseite. Welche ein Vertrag hat, hängt von Laufzeitmodell und Status ab: bei automatischer Verlängerung der nächste Kündigungsstichtag und das Laufzeitende, bei befristeten Verträgen das Laufzeitende, bei Subscriptions die nächste Zahlung, bei gekündigten Verträgen nur der Kündigungstermin. Es ist immer nur das jeweils nächste, damit monatlich verlängerte oder bezahlte Verträge den Zeitstrahl nicht füllen. Nicht jedes Ereignis ist eine Frist.
 _Avoid_: Termin, Event
 
 **Übersicht**:
@@ -93,12 +93,24 @@ _Avoid_: Kundennummer (als Feldname), Referenz
 ### Kosten
 
 **Betrag**:
-Was ein Vertrag pro Zahlungsintervall kostet, immer in Schweizer Franken (CHF). Ändert sich der Preis, wird er überschrieben, eine Preishistorie gibt es nicht.
+Was ein Vertrag pro Zahlungsintervall kostet, in seiner Währung. Ändert sich der Preis, wird er überschrieben, eine Preishistorie gibt es nicht.
 _Avoid_: Preis, Gebühr, Rate
+
+**Währung**:
+Die Währung, in der ein Vertrag abgerechnet wird: CHF, EUR oder USD. Jeder Vertrag hat genau eine; sein Betrag steht immer in ihr.
+_Avoid_: Devise
+
+**Umrechnungskurs**:
+Wie viel CHF eine Einheit EUR bzw. USD wert ist. Der Nutzer legt ihn selbst fest und führt ihn nach; die App holt keine Kurse. Er dient nur den Summen über mehrere Verträge, nie dem Betrag eines einzelnen Vertrags.
+_Avoid_: Wechselkurs, Tageskurs
 
 **Zahlungsintervall**:
 Wie oft der Betrag fällig wird: monatlich, quartalsweise, halbjährlich, jährlich oder einmalig. Einmalig gibt es nur bei befristeten Verträgen.
 _Avoid_: Abrechnungszeitraum, Turnus
+
+**Nächste Zahlung**:
+Der nächste Tag, an dem der Betrag einer Subscription fällig wird, abgeleitet aus Vertragsbeginn und Zahlungsintervall: am Vertragsbeginn und danach jedes Zahlungsintervall wieder, auf demselben Kalendertag. Gibt es diesen Tag im Monat nicht, gilt der letzte Tag des Monats. Ist heute ein solcher Tag, ist die nächste Zahlung heute.
+_Avoid_: Abbuchung, Fälligkeit, Zahlungstermin
 
 **Monatskosten**:
 Der Betrag eines Vertrags, umgerechnet auf einen Monat. Bei einmaliger Zahlung wird er vom Vertragsbeginn bis zum Laufzeitende umgelegt. Beendete Verträge haben keine Monatskosten.

@@ -10,13 +10,17 @@ Alle Varianten liegen auf dem Branch `prototype/startseite` (`npm --prefix proto
    - **rechts**: „Als Nächstes“ mit den nächsten vier Fristen. Dringende haben violette Tageskacheln.
    - Steht nichts an, bleibt die Karte schwarz, aber ruhig: weisse Zahl, Label „Alles im Griff · nächste Frist“, keine Buttons.
 2. **Die nächsten 12 Monate**: ein horizontaler Zeitstrahl mit weissen Kacheln, die die Initialen in der Vertragsfarbe tragen, abwechselnd über und unter der Linie. Dringende Kacheln haben einen violetten Ring, und die Monatsbeschriftungen stehen am Monatsersten.
+   - Welche Ereignisse ein Vertrag hat, steht im Glossar unter *Ereignis*: Kündigungsstichtag und Laufzeitende, Laufzeitende, nächste Zahlung oder Kündigungstermin.
+   - Die **nächste Zahlung** einer Subscription hat eine eigene, ruhigere Kachel: kleiner, gestrichelter Rand, Initialen in der Vertragsfarbe, darunter der Betrag. Sie ist nie dringend.
+   - Das Laufzeitende eines Vertrags mit automatischer Verlängerung hat die normale Kachel ohne Ring, darunter „verlängert sich“.
+   - Der Strahl ist immer da. Steht nichts an, zeigt er „Heute“, die Monate und „In den nächsten 12 Monaten steht nichts an.“ (ergänzt am 29.11.2026)
 3. **Sachlicher Teil**: Monats- und Jahreskosten mit Anzahl aktiver Verträge, ein gestapelter Kostenbalken, dann die Listen **Subscriptions** und **Verträge** (Zeilen statt Karten), zuletzt der Link zum Archiv.
 
 ## Gestaltung
 
 - Papierhintergrund `#F6F3EE`, im dunklen Thema `#121016`. Akzentfarbe ist Violett, jeder Vertrag hat zusätzlich eine eigene Farbe.
 - Schriften: Instrument Serif für Überschriften und Zahlen (Tabellenziffern), Inter für den Text.
-- Schweizer Formate: `CHF 1'068.00`, `15.12.2026`, „ss“ statt „ß“.
+- Schweizer Formate: `CHF 1'068.00`, `EUR 15.90`, `15.12.2026`, „ss“ statt „ß“. Summen über mehrere Währungen sind in CHF umgerechnet und mit „≈“ markiert.
 - Bewegung zurückhaltend: Einblenden, eine gezeichnete Unterstreichung und wachsende Balken.
 
 ## Verworfen
