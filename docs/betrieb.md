@@ -64,11 +64,17 @@ Bis Renewalphant zum ersten Mal läuft, antworten die beiden Namen mit 502. Heis
 
 So ist die App am 30.11.2026 von `waechter.2-29-223-205.sslip.io` auf `renewalphant.2-29-223-205.sslip.io` umgezogen. Eine Weiterleitung von der alten Adresse gibt es nicht; sie antwortet danach nicht mehr, auch nicht für Links in schon verschickten Benachrichtigungen. ntfy behält seinen Namen.
 
-1. Im Block oben in `/opt/specrun/caddy/Caddyfile` den alten Namen durch den neuen ersetzen und Caddy neu laden (Befehl oben). Caddy holt das Zertifikat für den neuen Namen selbst.
+1. Im Block oben in `/opt/specrun/caddy/Caddyfile` den alten Namen durch den neuen ersetzen, und zwar in derselben Datei: Das Caddyfile ist als einzelne Datei in den Container eingebunden, und `sed -i` oder ein Editor, der eine neue Datei schreibt, ersetzt sie durch eine neue, die der Container nicht sieht. Danach Caddy neu laden (Befehl oben) und prüfen, dass der Container den neuen Namen kennt. Caddy holt das Zertifikat für den neuen Namen selbst.
 
    ```bash
-   sudo sed -i 's/waechter\.2-29-223-205\.sslip\.io/renewalphant.2-29-223-205.sslip.io/' /opt/specrun/caddy/Caddyfile
+   cd /opt/specrun/caddy && sed 's/waechter\.2-29-223-205\.sslip\.io/renewalphant.2-29-223-205.sslip.io/' Caddyfile > /tmp/Caddyfile.neu && cat /tmp/Caddyfile.neu > Caddyfile
    ```
+
+   ```bash
+   docker compose exec caddy grep -n renewalphant /etc/caddy/Caddyfile
+   ```
+
+   Findet `grep` nichts, sieht der Container noch die alte Datei: `docker compose restart caddy` bindet sie neu ein (die Läufe sind dabei kurz nicht erreichbar).
 
 2. In `/srv/vertrags-waechter/.env` `APP_DOMAIN` auf den neuen Namen setzen. `APP_URL`, auf die Benachrichtigungen verlinken, leitet sich daraus ab.
 
