@@ -33,8 +33,10 @@ const OBEN = 122;
 const UNTEN = 128;
 /** Länge des Verbinders in der innersten Reihe. */
 const VERBINDER = 8;
-/** Monatsbeschriftungen näher bei „Heute“ würden mit ihm kollidieren. */
-const HEUTE_BREITE = 30;
+/** So weit rechts von „Heute“ beginnt frühestens eine Monatsbeschriftung, sonst überlappen die beiden. */
+const NACH_HEUTE = 40;
+/** Zwei Monatsbeschriftungen liegen mindestens so weit auseinander. */
+const MONATSABSTAND = 34;
 
 /**
  * Der Zeitstrahl der Startseite mit Überschrift und Schalter für den Zeitraum (docs/design/startseite.md):
@@ -100,9 +102,7 @@ function Strahl({ ereignisse, heute, zeitraum }: { ereignisse: Ereignis[]; heute
         <span className="absolute -translate-x-1/2 text-[10px] font-semibold uppercase tracking-wider text-primary" style={{ left: LINKS, top: linie + 8 }}>
           Heute
         </span>
-        {monatsanfaenge(heute, zeitraum, gesamt, achse)
-          .filter((m) => m.x > HEUTE_BREITE + 10)
-          .map((m) => (
+        {monatsbeschriftungen(monatsanfaenge(heute, zeitraum, gesamt, achse)).map((m) => (
             <span
               key={m.iso}
               aria-hidden
@@ -238,6 +238,16 @@ function useGemerkterZeitraum() {
 }
 
 const Verbinder = ({ laenge }: { laenge: number }) => <span aria-hidden className="w-px shrink-0 bg-foreground/20" style={{ height: laenge }} />;
+
+/**
+ * Wo die Monatsnamen stehen: am Monatsersten. Liegt er zu nah bei „Heute“, rückt sein Name knapp rechts daneben,
+ * damit auch bei kurzem Zeitraum ein Monat dasteht; käme er so dem nächsten Monatsnamen zu nah, entfällt er.
+ */
+function monatsbeschriftungen(anfaenge: { iso: string; x: number }[]) {
+  return anfaenge
+    .map((m) => ({ ...m, x: Math.max(m.x, NACH_HEUTE) }))
+    .filter((m, i, alle) => alle[i + 1] === undefined || alle[i + 1]!.x - m.x >= MONATSABSTAND);
+}
 
 /** Die Monatsersten innerhalb des Zeitraums, mit ihrer x-Position ab „Heute“. */
 function monatsanfaenge(heute: string, zeitraum: Zeitraum, gesamt: number, achse: number) {
