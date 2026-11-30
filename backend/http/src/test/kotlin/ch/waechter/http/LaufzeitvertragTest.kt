@@ -11,8 +11,6 @@ import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
-private fun JsonObject.text(feld: String) = getValue(feld).jsonPrimitive.content
-
 class LaufzeitvertragTest {
     @Test
     fun `ein Vertrag mit automatischer Verlängerung hat Laufzeitende, Kündigungsstichtag und Fortschritt`() =

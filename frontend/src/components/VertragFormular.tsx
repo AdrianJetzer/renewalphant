@@ -161,8 +161,18 @@ export function VertragFormular({ vertrag }: { vertrag?: Vertrag }) {
       <Feld id="name" label="Name" fehler={fehler.name}>
         <Input id="name" value={werte.name} onChange={setzen('name')} autoComplete="off" aria-invalid={!!fehler.name} placeholder="z. B. Netflix" />
       </Feld>
-      <Feld id="anbieter" label="Anbieter" fehler={fehler.anbieter}>
-        <Input id="anbieter" value={werte.anbieter} onChange={setzen('anbieter')} autoComplete="off" aria-invalid={!!fehler.anbieter} />
+      <Feld id="anbieter" label="Anbieter (URL)" fehler={fehler.anbieter}>
+        <Input
+          id="anbieter"
+          value={werte.anbieter}
+          onChange={setzen('anbieter')}
+          inputMode="url"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-invalid={!!fehler.anbieter}
+          placeholder="z. B. netflix.com"
+        />
       </Feld>
 
       <fieldset className="grid gap-2">

@@ -53,6 +53,7 @@ class BenachrichtigungTest {
             assertEquals("anna@example.ch", erste.empfaenger.email)
             assertContains(erste.benachrichtigung.text, "Fitnesspark lässt sich noch bis Dienstag, 13.10.2026 kündigen, also in 30 Tagen.")
             assertContains(erste.benachrichtigung.text, "Ohne Kündigung verlängert sich der Vertrag bis 13.01.2028 und kostet dann CHF 1'068.00 mehr.")
+            assertContains(erste.benachrichtigung.text, "Bis dahin muss die Kündigung beim Anbieter (https://www.fitnesspark.ch) eingegangen sein.")
             assertContains(erste.benachrichtigung.text, "https://waechter.test/vertraege/$id")
 
             uhr.vorstellen(22.days) // 8 Tage vorher

@@ -4,6 +4,7 @@ import ch.waechter.benachrichtigung.Benachrichtigung
 import ch.waechter.benachrichtigung.Benachrichtigungskanaele
 import ch.waechter.benachrichtigung.Benachrichtigungskanal
 import ch.waechter.fachschicht.Empfaenger
+import ch.waechter.persistenz.Datenbank
 import com.atlassian.oai.validator.OpenApiInteractionValidator
 import com.atlassian.oai.validator.report.LevelResolver
 import com.atlassian.oai.validator.report.ValidationReport
@@ -29,6 +30,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.nio.file.Files
 import kotlin.io.path.deleteRecursively
 import kotlin.test.fail
@@ -73,6 +75,12 @@ class WaechterTest(
 ) {
     /** Stösst den täglichen Benachrichtigungslauf an, wie es der Zeitplan beim Start und zur Versandzeit tut. */
     suspend fun benachrichtigungenVersenden() = lauf.versenden()
+
+    /** Setzt den Anbieter direkt in der Datenbank, an der Prüfung vorbei: so, wie Verträge von vor der Webseiten-Regel aussehen. */
+    fun anbieterVonFrueher(id: String, anbieter: String) {
+        val vertraege = Datenbank(datenbankpfad).vertraege
+        check(vertraege.ersetzen(vertraege.finden(id)!!.copy(anbieter = anbieter)))
+    }
 
     /** Der Wert des Session-Cookies, wie ihn ein Browser speichern und mitschicken würde. */
     var session: String? = null
@@ -198,10 +206,13 @@ fun waechterTest(
     }
 }
 
+/** Ein Textfeld einer JSON-Antwort. */
+fun JsonObject.text(feld: String): String = getValue(feld).jsonPrimitive.content
+
 /** Eine gültige Subscription, die einzelne Tests gezielt abwandeln. */
 fun subscription(
     name: String = "Netflix",
-    anbieter: String = "Netflix",
+    anbieter: String = "https://www.netflix.com",
     betrag: Number = 18.90,
     zahlungsintervall: String = "MONATLICH",
     notiz: String? = null,
@@ -230,7 +241,7 @@ fun automatischeVerlaengerung(
     waehrung: String? = null,
 ): JsonObject = buildJsonObject {
     put("name", "Fitnesspark")
-    put("anbieter", "Fitnesspark Zürich")
+    put("anbieter", "https://www.fitnesspark.ch")
     put("vertragsbeginn", vertragsbeginn)
     put("betrag", betrag)
     if (waehrung != null) put("waehrung", waehrung)
@@ -254,7 +265,7 @@ fun befristet(
     zahlungsintervall: String = "EINMALIG",
 ): JsonObject = buildJsonObject {
     put("name", "Boulderhalle Jahreskarte")
-    put("anbieter", "Boulderhalle Zürich")
+    put("anbieter", "https://www.boulderhalle.ch")
     put("vertragsbeginn", vertragsbeginn)
     put("betrag", betrag)
     put("zahlungsintervall", zahlungsintervall)

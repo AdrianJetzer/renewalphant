@@ -9,12 +9,17 @@ Alle Varianten liegen auf dem Branch `prototype/startseite` (`npm --prefix proto
    - **links**: die nächste Frist als grosse Zahl („16 Tage“) mit „um *Vertrag* zu kündigen.“ bzw. „bis *Vertrag* ausläuft.“, dazu Stichtag und Folgen. Die Buttons „Kündigungsschreiben erzeugen“ und „Kündigung erfassen“ erscheinen nur, wenn die Frist innerhalb der Vorlaufzeit liegt.
    - **rechts**: „Als Nächstes“ mit den nächsten vier Fristen. Dringende haben violette Tageskacheln.
    - Steht nichts an, bleibt die Karte schwarz, aber ruhig: weisse Zahl, Label „Alles im Griff · nächste Frist“, keine Buttons.
-2. **Die nächsten 12 Monate**: ein horizontaler Zeitstrahl mit weissen Kacheln, die die Initialen in der Vertragsfarbe tragen, abwechselnd über und unter der Linie. Dringende Kacheln haben einen violetten Ring, und die Monatsbeschriftungen stehen am Monatsersten.
+2. **Die nächsten 4 Monate**: ein horizontaler Zeitstrahl mit weissen Kacheln, die die Initialen in der Vertragsfarbe tragen, abwechselnd über und unter der Linie. Dringende Kacheln haben einen violetten Ring, und die Monatsbeschriftungen stehen am Monatsersten.
+   - Rechts neben der Überschrift wählt ein Segment-Schalter den Zeitraum: **1 Monat · 4 Monate · 12 Monate**, ohne Wahl 4 Monate. Der Browser merkt sich die letzte Wahl. Überschrift und Leertext passen sich an: „Der nächste Monat“ / „Die nächsten 4 Monate“ / „Die nächsten 12 Monate“, „Im nächsten Monat steht nichts an.“ / „In den nächsten 4 Monaten steht nichts an.“ (ergänzt am 30.11.2026)
+   - Eine Kachel steht immer genau über bzw. unter ihrem Tag. Liegen Kacheln zu nah beieinander, weichen sie in eine weitere Reihe nach oben bzw. unten aus, nie zur Seite. Sonst rückt eine Kachel unter einen fremden Monat. (ergänzt am 30.11.2026)
    - Welche Ereignisse ein Vertrag hat, steht im Glossar unter *Ereignis*: Kündigungsstichtag und Laufzeitende, Laufzeitende, nächste Zahlung oder Kündigungstermin.
    - Die **nächste Zahlung** einer Subscription hat eine eigene, ruhigere Kachel: kleiner, gestrichelter Rand, Initialen in der Vertragsfarbe, darunter der Betrag. Sie ist nie dringend.
    - Das Laufzeitende eines Vertrags mit automatischer Verlängerung hat die normale Kachel ohne Ring, darunter „verlängert sich“.
-   - Der Strahl ist immer da. Steht nichts an, zeigt er „Heute“, die Monate und „In den nächsten 12 Monaten steht nichts an.“ (ergänzt am 29.11.2026)
+   - Der Strahl ist immer da. Steht nichts an, zeigt er „Heute“, die Monate und „In den nächsten *n* Monaten steht nichts an.“ (ergänzt am 29.11.2026)
 3. **Sachlicher Teil**: Monats- und Jahreskosten mit Anzahl aktiver Verträge, ein gestapelter Kostenbalken, dann die Listen **Subscriptions** und **Verträge** (Zeilen statt Karten), zuletzt der Link zum Archiv.
+   - Eine Zeile zeigt links Monogramm, Name und darunter die URL des Anbieters (gekürzt mit „…“, wenn sie zu lang ist) · Kurzinfo; auf dem Handy stehen URL und Kurzinfo untereinander, und die Kurzinfo darf umbrechen. Die Zeile selbst ist nicht klickbar.
+   - Rechts, vor dem Betrag, stehen zwei Icons, immer sichtbar, mit Tooltip: **Webseite** öffnet die URL in einem neuen Tab („Webseite von *Vertrag* öffnen“), **Bearbeiten** führt zum Vertrag („*Vertrag* bearbeiten“). Ist der Anbieter noch keine gültige URL (alte Daten), fehlt das Webseiten-Icon.
+   - Das Archiv hat dieselben Zeilen, nur ohne Betrag. (ergänzt am 30.11.2026)
 
 ## Gestaltung
 

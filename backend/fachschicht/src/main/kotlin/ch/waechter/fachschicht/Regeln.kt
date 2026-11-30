@@ -2,6 +2,7 @@ package ch.waechter.fachschicht
 
 import kotlinx.datetime.LocalDate
 import java.math.BigDecimal
+import java.net.URI
 
 /** Höchster erlaubter Betrag. Schützt vor Tippfehlern und hält Beträge in Rappen speicherbar. */
 val HOECHSTBETRAG = BigDecimal("1000000.00")
@@ -55,4 +56,22 @@ fun dauerVerstoss(bezeichnung: String, menge: Int, einheit: Kuendigungsfrist.Ein
         menge > hoechstens -> "$bezeichnung darf höchstens 100 Jahre sein."
         else -> null
     }
+}
+
+/** Beginnt die Eingabe mit einem Schema (https:, mailto:, javascript: …)? Ein Punkt kommt in Schemas nicht vor, in Hosts schon. */
+private val MIT_SCHEMA = Regex("^[A-Za-z][A-Za-z0-9+-]*:")
+
+/** Die Webseite des Anbieters, wie sie gespeichert wird: Fehlt das Schema, gilt https; sonst bleibt die Eingabe, wie sie ist. */
+fun anbieterWebseite(eingabe: String): String = if (MIT_SCHEMA.containsMatchIn(eingabe)) eingabe else "https://$eingabe"
+
+/**
+ * Fachliche Regel für den Anbieter: Seine Webseite ist eine http- oder https-Adresse mit einem Host wie netflix.com (mit Punkt,
+ * damit ein blosser Name wie „Netflix“ nicht als Webseite durchgeht). Andere Schemas (javascript:, mailto:) gelten nicht,
+ * damit ein Klick auf den Anbieter nie etwas anderes tut, als eine Webseite zu öffnen.
+ */
+fun webseiteVerstoss(webseite: String): String? {
+    val uri = runCatching { URI(webseite) }.getOrNull()
+    val gueltig = uri != null && uri.scheme?.lowercase() in setOf("http", "https") && webseite.none(Char::isWhitespace) &&
+        uri.host?.contains('.') == true
+    return if (gueltig) null else "Bitte die Webseite des Anbieters angeben, z. B. netflix.com."
 }

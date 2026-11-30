@@ -56,7 +56,7 @@ class SubscriptionTest {
     @Test
     fun `erfasste Verträge erscheinen in der Liste der Verträge`() = waechterTest {
         val netflix = post("/vertraege", subscription(name = "Netflix")).objekt()
-        val spotify = post("/vertraege", subscription(name = "Spotify Premium", anbieter = "Spotify")).objekt()
+        val spotify = post("/vertraege", subscription(name = "Spotify Premium", anbieter = "https://www.spotify.com")).objekt()
 
         assertEquals(setOf(netflix, spotify), get("/vertraege").json().jsonArray.toSet())
     }

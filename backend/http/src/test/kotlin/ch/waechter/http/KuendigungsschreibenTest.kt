@@ -85,14 +85,14 @@ class KuendigungsschreibenTest {
         }
 
     @Test
-    fun `ohne Kündigungsadresse und Vertragsnummer steht der Anbieter als Empfänger, und die Nummer fehlt`() =
+    fun `ohne Kündigungsadresse und Vertragsnummer steht die Webseite des Anbieters als Empfänger, und die Nummer fehlt`() =
         waechterTest(jetzt = Instant.parse("2026-09-27T08:00:00Z")) {
             absender()
             val id = post("/vertraege", automatischeVerlaengerung(vertragsbeginn = "2026-01-13")).objekt().getValue("id").jsonPrimitive.content
 
             val text = get("/vertraege/$id/kuendigungsschreiben", accept = "text/plain").text
 
-            assertContains(text, "\n\nFitnesspark Zürich\n\nZürich, 27. September 2026")
+            assertContains(text, "\n\nhttps://www.fitnesspark.ch\n\nZürich, 27. September 2026")
             assertContains(text, "Kündigung Fitnesspark\n")
             assertContains(text, "Hiermit kündige ich meinen Vertrag «Fitnesspark» fristgerecht zum 13.01.2027")
             assertFalse("Vertragsnummer" in text)

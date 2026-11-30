@@ -411,6 +411,10 @@ components:
           type: string
           minLength: 1
         anbieter:
+          description: >-
+            Die Webseite des Anbieters. Bei der Eingabe ist nur eine http- oder https-Adresse mit einem Host mit Punkt gültig (z. B. netflix.com);
+            fehlt das Schema, wird https:// ergänzt, sonst bleibt der Wert, wie er eingegeben wurde. Verträge von vor dieser
+            Regel können noch einen Namen enthalten, bis sie das nächste Mal gespeichert werden.
           type: string
           minLength: 1
         notiz:

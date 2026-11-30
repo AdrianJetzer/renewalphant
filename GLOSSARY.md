@@ -75,12 +75,16 @@ Eine Frist ist dringend, wenn sie innerhalb der längsten Vorlaufzeit ihrer Art 
 Ein Tag auf dem Zeitstrahl der Startseite. Welche ein Vertrag hat, hängt von Laufzeitmodell und Status ab: bei automatischer Verlängerung der nächste Kündigungsstichtag und das Laufzeitende, bei befristeten Verträgen das Laufzeitende, bei Subscriptions die nächste Zahlung, bei gekündigten Verträgen nur der Kündigungstermin. Es ist immer nur das jeweils nächste, damit monatlich verlängerte oder bezahlte Verträge den Zeitstrahl nicht füllen. Nicht jedes Ereignis ist eine Frist.
 _Avoid_: Termin, Event
 
+**Zeitraum**:
+Wie weit der Zeitstrahl der Startseite nach vorn reicht: 1, 4 oder 12 Monate ab heute, jeweils bis zum selben Kalendertag (30.11. und 1 Monat → bis 30.12.). Gibt es diesen Tag im Zielmonat nicht, gilt der letzte Tag des Monats. Ohne eigene Wahl sind es 4 Monate.
+_Avoid_: Horizont, Ansicht
+
 **Übersicht**:
 Was die Startseite in einem Aufruf vom Backend bekommt: die anstehenden Fristen, die Ereignisse der nächsten 12 Monate und die Kosten.
 _Avoid_: Dashboard
 
 **Anbieter**:
-Das Unternehmen, mit dem ein Vertrag besteht und bei dem gekündigt wird.
+Das Unternehmen, mit dem ein Vertrag besteht und bei dem gekündigt wird. Erfasst wird er nur über seine Webseite (URL), einen eigenen Namen hat er nicht.
 _Avoid_: Vertragspartner, Provider, Firma
 
 **Kündigungsadresse**:

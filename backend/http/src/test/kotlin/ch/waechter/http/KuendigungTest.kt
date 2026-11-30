@@ -6,14 +6,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
-private fun JsonObject.text(feld: String) = getValue(feld).jsonPrimitive.content
 private fun JsonObject.kuendigungstermin() = getValue("kuendigung").jsonObject.text("kuendigungstermin")
 private val ohneAngabe = buildJsonObject {}
 private fun termin(datum: String) = buildJsonObject { put("kuendigungstermin", datum) }
@@ -110,7 +108,7 @@ class KuendigungTest {
     @Test
     fun `beendete Verträge fehlen in der Liste und erscheinen im Archiv`() =
         waechterTest(jetzt = Instant.parse("2026-12-30T08:00:00Z")) {
-            val bleibt = post("/vertraege", subscription(name = "Spotify Premium", anbieter = "Spotify")).objekt().text("id")
+            val bleibt = post("/vertraege", subscription(name = "Spotify Premium", anbieter = "https://www.spotify.com")).objekt().text("id")
             val gekuendigt = post("/vertraege", subscription(name = "Netflix")).objekt().text("id")
             post("/vertraege/$gekuendigt/kuendigung", termin("2026-12-31"))
 

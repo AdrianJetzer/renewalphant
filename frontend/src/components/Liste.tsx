@@ -1,16 +1,22 @@
 import { Link } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 import type { Vertrag } from '@/api/client';
+import { buttonVariants } from '@/components/ui/button';
 import { sanft } from '@/lib/bewegung';
 import { betragMitWaehrung, kurzinfo, summe as summeText } from '@/lib/format';
 import { vertragsfarbe } from '@/lib/vertragsfarbe';
+import { istWebseite } from '@/lib/webseite';
 import { Abzeichen } from './Abzeichen';
+import { BearbeitenIcon, WebseiteIcon } from './Icons';
 import { Monogramm } from './Monogramm';
+
+const symbolknopf = buttonVariants({ variant: 'ghost', size: 'icon', className: 'text-muted-foreground hover:text-foreground' });
 
 /**
  * Eine sachliche Liste von Verträgen, Zeilen statt Karten.
  * [summe] sind die Monatskosten der Liste in CHF, wie sie das Backend in der Übersicht liefert, samt der Angabe, ob umgerechnet
  * wurde; ohne sie keine Summe (Archiv).
+ * Die Zeile selbst ist nicht klickbar: Rechts öffnen zwei Symbole die Webseite des Anbieters (neuer Tab) und den Vertrag.
  */
 export function Liste({ titel, vertraege, summe }: { titel: string; vertraege: Vertrag[]; summe?: { chf: number; umgerechnet: boolean } }) {
   return (
@@ -35,14 +41,34 @@ export function Liste({ titel, vertraege, summe }: { titel: string; vertraege: V
                 style={{ width: `${v.fortschritt * 100}%`, background: vertragsfarbe(v.id) }}
               />
             )}
-            <Link to="/vertraege/$id" params={{ id: v.id }} className="group flex items-center gap-4 py-4 outline-none focus-visible:bg-foreground/5">
+            <div className="flex items-center gap-4 py-4">
               <Monogramm id={v.id} name={v.name} />
-              <div className="min-w-0 flex-1 transition-transform duration-300 group-hover:translate-x-1">
+              <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{v.name}</div>
-                <div className="text-[13px] leading-snug text-muted-foreground">
-                  {v.anbieter} ·{' '}
-                  {v.status === 'GEKUENDIGT' ? <Abzeichen>{kurzinfo(v)}</Abzeichen> : kurzinfo(v)}
+                {/* Auf dem Handy URL und Kurzinfo untereinander, sonst nebeneinander. Die URL wird gekürzt, die Kurzinfo nie. */}
+                <div className="flex min-w-0 flex-col text-[13px] leading-snug text-muted-foreground sm:flex-row sm:items-baseline sm:gap-1">
+                  <span className="truncate">{v.anbieter}</span>
+                  <span className="sm:shrink-0">
+                    <span className="hidden sm:inline">· </span>
+                    {v.status === 'GEKUENDIGT' ? <Abzeichen>{kurzinfo(v)}</Abzeichen> : kurzinfo(v)}
+                  </span>
                 </div>
+              </div>
+              <div className="flex shrink-0 items-center">
+                {istWebseite(v.anbieter) && (
+                  <a
+                    href={v.anbieter}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`Webseite von ${v.name} öffnen`}
+                    className={symbolknopf}
+                  >
+                    <WebseiteIcon />
+                  </a>
+                )}
+                <Link to="/vertraege/$id" params={{ id: v.id }} title={`${v.name} bearbeiten`} className={symbolknopf}>
+                  <BearbeitenIcon />
+                </Link>
               </div>
               {v.status !== 'BEENDET' && (
                 <div className="text-right">
@@ -50,7 +76,7 @@ export function Liste({ titel, vertraege, summe }: { titel: string; vertraege: V
                   <div className="text-[11px] text-muted-foreground">pro Monat</div>
                 </div>
               )}
-            </Link>
+            </div>
           </motion.li>
         ))}
       </ul>

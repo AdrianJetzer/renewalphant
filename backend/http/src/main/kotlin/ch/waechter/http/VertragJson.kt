@@ -10,10 +10,12 @@ import ch.waechter.fachschicht.Umrechnungskurse
 import ch.waechter.fachschicht.Vertrag
 import ch.waechter.fachschicht.Waehrung
 import ch.waechter.fachschicht.Zahlungsintervall
+import ch.waechter.fachschicht.anbieterWebseite
 import ch.waechter.fachschicht.auswerten
 import ch.waechter.fachschicht.betragVerstoss
 import ch.waechter.fachschicht.dauerVerstoss
 import ch.waechter.fachschicht.vertragsbeginnVerstoss
+import ch.waechter.fachschicht.webseiteVerstoss
 import ch.waechter.fachschicht.zahlungsintervallVerstoss
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -184,8 +186,9 @@ fun VertragEingabe.pruefen(id: String): Pruefergebnis {
     val name = name?.trim()?.takeIf { it.isNotEmpty() }
     if (name == null) fehler["name"] = "Bitte einen Namen angeben."
 
-    val anbieter = anbieter?.trim()?.takeIf { it.isNotEmpty() }
+    val anbieter = anbieter?.trim()?.takeIf { it.isNotEmpty() }?.let(::anbieterWebseite)
     if (anbieter == null) fehler["anbieter"] = "Bitte einen Anbieter angeben."
+    anbieter?.let(::webseiteVerstoss)?.let { fehler["anbieter"] = it }
 
     val vertragsbeginn = when (val text = vertragsbeginn) {
         null -> null.also { fehler["vertragsbeginn"] = "Bitte den Vertragsbeginn angeben." }
