@@ -36,11 +36,6 @@ export function Startseite() {
             )}
             {subscriptions.length > 0 && <Liste titel="Subscriptions" vertraege={subscriptions} summe={u && { chf: u.kosten.subscriptions, umgerechnet: u.kosten.umgerechnet.subscriptions }} />}
             {laufzeitvertraege.length > 0 && <Liste titel="Verträge" vertraege={laufzeitvertraege} summe={u && { chf: u.kosten.laufzeitvertraege, umgerechnet: u.kosten.umgerechnet.laufzeitvertraege }} />}
-            <div className="mt-12">
-              <Link to="/vertraege/neu" className={buttonVariants({ variant: 'outline' })}>
-                Vertrag erfassen
-              </Link>
-            </div>
           </>
         )}
         {archiv.data && (

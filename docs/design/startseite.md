@@ -26,7 +26,7 @@ Alle Varianten liegen auf dem Branch `prototype/startseite` (`npm --prefix proto
 
 ## Kopfleiste
 
-Links „Renewalphant.“, rechts Datum (nicht auf dem Handy), ein violetter Button **„+ Vertrag erfassen“** (Handy: „+ Vertrag“), „Einstellungen“ und „Abmelden“. Die leere Startseite behält ihren grossen Button „Ersten Vertrag erfassen“. (ergänzt am 30.11.2026)
+Links „Renewalphant.“, rechts Datum (nur wenn die Kopfleiste breit genug ist), ein violetter Button **„+ Vertrag erfassen“**, „Einstellungen“ und „Abmelden“. Auf dem Handy ist der Button nur ein rundes „+“ mit Tooltip, weil „+ Vertrag“ die Kopfleiste über 375 px hinaus verbreitert. Die leere Startseite behält ihren grossen Button „Ersten Vertrag erfassen“. (ergänzt am 30.11.2026)
 
 ## Gestaltung
 
