@@ -216,21 +216,29 @@ class UebersichtTest {
         }
 
     @Test
-    fun `der Zeitstrahl reicht 12 Monate weit, die Fristen weiter`() =
+    fun `der Zeitstrahl bekommt die nächsten Ereignisse jedes Laufzeitvertrags, auch nach mehr als 12 Monaten`() =
         waechterTest(jetzt = Instant.parse("2026-01-13T08:00:00Z")) {
-            post("/vertraege", befristet(vertragsbeginn = "2026-01-13", laufzeitMonate = 12)) // Laufzeitende 13.01.2027: genau in 12 Monaten
-            post("/vertraege", automatischeVerlaengerung(vertragsbeginn = "2026-01-13", laufzeitMonate = 24, kuendigungsfrist = 11)) // Kündigungsstichtag 13.02.2027
+            post("/vertraege", befristet(vertragsbeginn = "2026-01-13", laufzeitMonate = 30)) // Laufzeitende 13.07.2028
+            // Wie ein Gym-Abo mit 24 Monaten Laufzeit: Kündigungsstichtag 13.02.2027, Laufzeitende 13.01.2028.
+            post("/vertraege", automatischeVerlaengerung(vertragsbeginn = "2026-01-13", laufzeitMonate = 24, kuendigungsfrist = 11))
 
             val uebersicht = get("/uebersicht").objekt()
 
             assertEquals(
                 listOf(
-                    "Boulderhalle Jahreskarte · LAUFZEITENDE · 2027-01-13 · 365 · ruhig",
                     "Fitnesspark · KUENDIGUNGSSTICHTAG · 2027-02-13 · 396 · ruhig",
+                    "Boulderhalle Jahreskarte · LAUFZEITENDE · 2028-07-13 · 912 · ruhig",
                 ),
                 uebersicht.liste("fristen"),
             )
-            assertEquals(listOf("Boulderhalle Jahreskarte · LAUFZEITENDE · 2027-01-13 · 365 · ruhig"), uebersicht.liste("ereignisse"))
+            assertEquals(
+                listOf(
+                    "Fitnesspark · KUENDIGUNGSSTICHTAG · 2027-02-13 · 396 · ruhig",
+                    "Fitnesspark · LAUFZEITENDE_MIT_VERLAENGERUNG · 2028-01-13 · 730 · ruhig",
+                    "Boulderhalle Jahreskarte · LAUFZEITENDE · 2028-07-13 · 912 · ruhig",
+                ),
+                uebersicht.liste("ereignisse"),
+            )
         }
 
     @Test

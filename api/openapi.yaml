@@ -176,7 +176,7 @@ paths:
       operationId: uebersichtLesen
       summary: Was die Startseite braucht, in einem Aufruf
       description: |
-        Die anstehenden Fristen, die Ereignisse der nächsten 12 Monate und die Kosten.
+        Die anstehenden Fristen, die nächsten Ereignisse jedes Vertrags und die Kosten.
         Beendete Verträge kommen nicht vor. Dringend ist eine Frist innerhalb der längsten Vorlaufzeit ihrer Art (Einstellungen).
       responses:
         "401":
@@ -624,7 +624,8 @@ components:
             $ref: "#/components/schemas/Frist"
         ereignisse:
           description: >-
-            Die Ereignisse der nächsten 12 Monate, das nächste zuerst. Pro Vertrag je nach Laufzeitmodell und Status:
+            Die nächsten Ereignisse jedes Vertrags, ohne Grenze nach vorn (der Zeitstrahl teilt sie in Zeitraum und „Später“),
+            das nächste zuerst. Pro Vertrag je nach Laufzeitmodell und Status:
             bei automatischer Verlängerung der nächste Kündigungsstichtag und das nächste Laufzeitende (LAUFZEITENDE_MIT_VERLAENGERUNG),
             bei befristeten Verträgen das Laufzeitende, bei Subscriptions die nächste Zahlung (NAECHSTE_ZAHLUNG),
             bei gekündigten Verträgen nur der Kündigungstermin.

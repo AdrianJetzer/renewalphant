@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import type { Ereignis } from '@/api/client';
-import { datum, datumKurz, EREIGNIS, betragMitWaehrung, initialen, monatKurz } from '@/lib/format';
+import { datum, EREIGNIS, betragMitWaehrung, monatKurz } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { vertragsfarbe } from '@/lib/vertragsfarbe';
 
@@ -37,10 +37,15 @@ const VERBINDER = 8;
 const NACH_HEUTE = 40;
 /** Zwei Monatsbeschriftungen liegen mindestens so weit auseinander. */
 const MONATSABSTAND = 34;
+/** Lücke zwischen dem Ende des Zeitraums und der ersten Kachel unter „Später“. */
+const SPAETER_LUECKE = 64;
+/** Abstand zweier Kacheln unter „Später“: halb so weit wie in einer Reihe, sie wechseln also die Seite. */
+const SPAETER_SCHRITT = KACHELABSTAND / 2;
 
 /**
  * Der Zeitstrahl der Startseite mit Überschrift und Schalter für den Zeitraum (docs/design/startseite.md):
- * weisse Kacheln mit den Initialen in der Vertragsfarbe, immer genau über bzw. unter ihrem Tag; zu nahe Kacheln weichen in eine äussere Reihe aus.
+ * weisse Kacheln mit dem Datum in der Vertragsfarbe, darunter Name und Betrag bzw. Art, immer genau über bzw. unter ihrem Tag;
+ * zu nahe Kacheln weichen in eine äussere Reihe aus.
  */
 export function Zeitstrahl({ ereignisse, heute }: { ereignisse: Ereignis[]; heute: string }) {
   const [zeitraum, setZeitraum] = useGemerkterZeitraum();
@@ -78,26 +83,47 @@ function Schalter({ wert, aendern }: { wert: Zeitraum; aendern: (z: Zeitraum) =>
 }
 
 function Strahl({ ereignisse, heute, zeitraum }: { ereignisse: Ereignis[]; heute: string; zeitraum: Zeitraum }) {
-  const { rahmen, achse } = useAchsenbreite();
   const ende = plusMonate(heute, zeitraum);
   const gesamt = tageZwischen(heute, ende);
-  const platziert = inReihen(
-    ereignisse.filter((e) => e.datum <= ende).map((e) => ({ ...e, x: LINKS + (e.tage / gesamt) * achse })),
-  );
+  // Nach dem Zeitraum zählen nur Ereignisse von Laufzeitverträgen; Zahlungen kommen nie unter „Später“ (Glossar: Zeitraum).
+  const spaeter = ereignisse.filter((e) => e.datum > ende && !istZahlung(e));
+  const spaeterBreite = spaeter.length === 0 ? 0 : SPAETER_LUECKE + (spaeter.length - 1) * SPAETER_SCHRITT;
+  const { rahmen, achse } = useAchsenbreite(spaeterBreite);
+  const spaeterAb = LINKS + achse + SPAETER_LUECKE;
+  const platziert = inReihen([
+    ...ereignisse.filter((e) => e.datum <= ende).map((e) => ({ ...e, x: LINKS + (e.tage / gesamt) * achse })),
+    ...spaeter.map((e, i) => ({ ...e, x: spaeterAb + i * SPAETER_SCHRITT })),
+  ]);
   const reihenOben = Math.max(1, ...platziert.filter((e) => e.oben).map((e) => e.reihe + 1));
   const reihenUnten = Math.max(1, ...platziert.filter((e) => !e.oben).map((e) => e.reihe + 1));
   const linie = OBEN + (reihenOben - 1) * REIHE;
   const hoehe = linie + UNTEN + (reihenUnten - 1) * REIHE;
-  const breite = LINKS + achse + RAND;
+  const breite = LINKS + achse + spaeterBreite + RAND;
 
   return (
     <div ref={rahmen} className="ohne-scrollbalken -mx-5 mt-6 overflow-x-auto px-5 sm:-mx-8 sm:px-8">
       <div className="relative" style={{ width: breite, height: hoehe }} role="list" aria-label={TEXTE[zeitraum].ereignisse}>
         <div
           aria-hidden
-          className="absolute right-0 h-[2px] rounded-full bg-gradient-to-r from-violet-500 via-violet-400/40 to-stone-300/40 dark:to-white/10"
-          style={{ left: LINKS, top: linie - 1 }}
+          className="absolute h-[2px] rounded-full bg-gradient-to-r from-violet-500 via-violet-400/40 to-stone-300/40 dark:to-white/10"
+          style={{ left: LINKS, width: achse + (spaeter.length > 0 ? 0 : RAND), top: linie - 1 }}
         />
+        {spaeter.length > 0 && (
+          <>
+            {/* „Später“ ist nicht massstäblich: abgesetzt durch eine Lücke und eine gestrichelte Linie. */}
+            <div
+              aria-hidden
+              className="absolute border-t-2 border-dashed border-stone-300/60 dark:border-white/15"
+              style={{ left: LINKS + achse + 16, right: 0, top: linie - 1 }}
+            />
+            <span
+              className="absolute text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
+              style={{ left: LINKS + achse + 16, top: linie + 8 }}
+            >
+              Später
+            </span>
+          </>
+        )}
         <span aria-hidden className="absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary ring-4 ring-primary/15" style={{ left: LINKS, top: linie }} />
         <span className="absolute -translate-x-1/2 text-[10px] font-semibold uppercase tracking-wider text-primary" style={{ left: LINKS, top: linie + 8 }}>
           Heute
@@ -112,6 +138,7 @@ function Strahl({ ereignisse, heute, zeitraum }: { ereignisse: Ereignis[]; heute
               {monatKurz(m.iso)}
             </span>
           ))}
+        {/* Leer nur, wenn auch unter „Später“ nichts steht. */}
         {platziert.length === 0 && (
           <p className="absolute text-sm text-muted-foreground" style={{ left: 0, top: linie + 40 }}>
             {TEXTE[zeitraum].leer}
@@ -140,13 +167,9 @@ function Strahl({ ereignisse, heute, zeitraum }: { ereignisse: Ereignis[]; heute
               style={{ ...(e.oben ? { bottom: hoehe - linie + 8 } : { top: linie + 26 }), left: e.x, zIndex: 100 - e.reihe }}
             >
               {!e.oben && verbinder}
-              {!e.oben && <Kachel ereignis={e} />}
-              <div className="whitespace-nowrap rounded bg-background px-1 text-center text-[11px] leading-tight">
-                {/* Bei einer Zahlung steht der Betrag statt des Datums; das Datum zeigt die Lage auf der Linie. */}
-                <div className="font-semibold">{istZahlung(e) && e.betrag !== null ? betragMitWaehrung(e.betrag, e.waehrung) : datumKurz(e.datum)}</div>
-                <div className="text-muted-foreground">{EREIGNIS[e.art]}</div>
-              </div>
-              {e.oben && <Kachel ereignis={e} />}
+              {!e.oben && <Kachel ereignis={e} mitJahr={e.datum > ende} />}
+              <Beschriftung ereignis={e} />
+              {e.oben && <Kachel ereignis={e} mitJahr={e.datum > ende} />}
               {e.oben && verbinder}
             </motion.div>
           );
@@ -179,31 +202,52 @@ function inReihen<T extends { x: number }>(ereignisse: T[]) {
     });
 }
 
-/** Fristen und Termine als weisse Kachel; die nächste Zahlung kleiner und mit gestricheltem Rand, damit sie zurücktritt. */
-function Kachel({ ereignis }: { ereignis: Ereignis }) {
-  const beschriftung = istZahlung(ereignis) ? `${ereignis.name}, Zahlung am ${datum(ereignis.datum)}` : ereignis.name;
+/**
+ * Fristen und Termine als weisse Kachel mit dem Datum; die nächste Zahlung kleiner und mit gestricheltem Rand, damit sie zurücktritt.
+ * Unter „Später“ steht das Jahr beim Monat ([mitJahr]), weil die Lage auf der Linie dort nichts über das Datum sagt.
+ */
+function Kachel({ ereignis, mitJahr }: { ereignis: Ereignis; mitJahr: boolean }) {
   const form = istZahlung(ereignis)
-    ? 'size-8 rounded-xl border border-dashed border-stone-400 text-[10px]'
+    ? 'size-10 rounded-xl border border-dashed border-stone-400'
     : cn(
-        'size-10 rounded-2xl text-xs shadow-[0_6px_16px_-8px_rgba(0,0,0,0.3)]',
+        'size-12 rounded-2xl shadow-[0_6px_16px_-8px_rgba(0,0,0,0.3)]',
         ereignis.dringend ? 'ring-2 ring-violet-500 ring-offset-2 ring-offset-background' : 'ring-1 ring-black/5',
       );
   return (
     <span
-      title={beschriftung}
-      className={cn('grid place-items-center bg-white font-bold', form)}
+      title={`${ereignis.name}: ${zweiteZeile(ereignis)} am ${datum(ereignis.datum)}`}
+      className={cn('grid place-content-center bg-white text-center leading-none', form)}
       style={{ color: vertragsfarbe(ereignis.vertragId) }}
     >
-      <span className="sr-only">{beschriftung}</span>
-      <span aria-hidden>{initialen(ereignis.name)}</span>
+      <span className="sr-only">am {datum(ereignis.datum)}</span>
+      <span aria-hidden className={cn('tabular font-bold', istZahlung(ereignis) ? 'text-[13px]' : 'text-base')}>
+        {Number(ereignis.datum.slice(8, 10))}
+      </span>
+      <span aria-hidden className="mt-0.5 text-[9px] font-semibold uppercase tracking-wider">
+        {monatKurz(ereignis.datum)}
+        {mitJahr && ` ${ereignis.datum.slice(2, 4)}`}
+      </span>
     </span>
   );
 }
 
+/** Unter bzw. über der Kachel: der Name des Vertrags, darunter der Betrag einer Zahlung oder die Art des Ereignisses. */
+function Beschriftung({ ereignis }: { ereignis: Ereignis }) {
+  return (
+    <div className="rounded bg-background px-1 text-center text-[11px] leading-tight" style={{ maxWidth: KACHELABSTAND - 4 }}>
+      <div className="truncate font-semibold">{ereignis.name}</div>
+      <div className="whitespace-nowrap text-muted-foreground">{zweiteZeile(ereignis)}</div>
+    </div>
+  );
+}
+
+/** Bei einer Zahlung der Betrag, sonst die Art („kündbar bis“, „verlängert sich“ …). */
+const zweiteZeile = (e: Ereignis) => (istZahlung(e) && e.betrag !== null ? betragMitWaehrung(e.betrag, e.waehrung) : EREIGNIS[e.art]);
+
 const istZahlung = (e: Ereignis) => e.art === 'NAECHSTE_ZAHLUNG';
 
-/** Die Breite der Achse: so viel Platz, wie der Rahmen hat, mindestens [MINDESTBREITE]. */
-function useAchsenbreite() {
+/** Die Breite der Achse: so viel Platz, wie der Rahmen nach [reserviert] (für „Später“) noch hat, mindestens [MINDESTBREITE]. */
+function useAchsenbreite(reserviert: number) {
   const rahmen = useRef<HTMLDivElement>(null);
   const [verfuegbar, setVerfuegbar] = useState(0);
   useEffect(() => {
@@ -213,7 +257,7 @@ function useAchsenbreite() {
     beobachter.observe(element);
     return () => beobachter.disconnect();
   }, []);
-  return { rahmen, achse: Math.max(MINDESTBREITE, verfuegbar - LINKS - RAND) };
+  return { rahmen, achse: Math.max(MINDESTBREITE, verfuegbar - LINKS - RAND - reserviert) };
 }
 
 /** Der zuletzt gewählte Zeitraum aus dem Browser; fehlt er, ist er ungültig oder ist der Speicher gesperrt, gelten [STANDARD] Monate. */

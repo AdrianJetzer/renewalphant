@@ -1,13 +1,11 @@
 package ch.waechter.fachschicht
 
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
-import kotlinx.datetime.plus
 import java.math.BigDecimal
 
 /**
- * Was die Startseite braucht: anstehende Fristen, Ereignisse der nächsten 12 Monate und Kosten.
+ * Was die Startseite braucht: anstehende Fristen, die nächsten Ereignisse jedes Vertrags und Kosten.
  * Eine Frist ist ein Ereignis, das ein Kündigungsstichtag oder ein Laufzeitende ist (siehe [Ereignis.Art.istFrist]).
  */
 data class Uebersicht(val heute: LocalDate, val fristen: List<Ereignis>, val ereignisse: List<Ereignis>, val kosten: Kosten)
@@ -65,11 +63,10 @@ fun uebersicht(
     val ausgewertet = vertraege.map { it to it.auswerten(heute) }.filter { (_, a) -> a.status != Status.BEENDET }
     val alle = ausgewertet.flatMap { (v, a) -> v.ereignisse(a, heute, vorlaufzeiten) }
         .sortedWith(compareBy({ it.datum }, { it.vertrag.name }))
-    val horizont = heute.plus(12, DateTimeUnit.MONTH)
     return Uebersicht(
         heute = heute,
         fristen = alle.filter { it.art.istFrist },
-        ereignisse = alle.filter { it.datum <= horizont },
+        ereignisse = alle,
         kosten = kosten(ausgewertet, umrechnungskurse),
     )
 }

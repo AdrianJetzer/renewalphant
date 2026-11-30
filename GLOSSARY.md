@@ -76,7 +76,7 @@ Ein Tag auf dem Zeitstrahl der Startseite. Welche ein Vertrag hat, hängt von La
 _Avoid_: Termin, Event
 
 **Zeitraum**:
-Wie weit der Zeitstrahl der Startseite nach vorn reicht: 1, 4 oder 12 Monate ab heute, jeweils bis zum selben Kalendertag (30.11. und 1 Monat → bis 30.12.). Gibt es diesen Tag im Zielmonat nicht, gilt der letzte Tag des Monats. Ohne eigene Wahl sind es 4 Monate.
+Wie weit der Zeitstrahl der Startseite nach vorn reicht: 1, 4 oder 12 Monate ab heute, jeweils bis zum selben Kalendertag (30.11. und 1 Monat → bis 30.12.). Gibt es diesen Tag im Zielmonat nicht, gilt der letzte Tag des Monats. Ohne eigene Wahl sind es 4 Monate. Ereignisse eines Laufzeitvertrags, die danach liegen, fallen nicht weg: Sie stehen am Ende des Zeitstrahls unter „Später“, damit jeder Laufzeitvertrag sichtbar bleibt. Zahlungen kommen dort nie hin.
 _Avoid_: Horizont, Ansicht
 
 **Übersicht**:

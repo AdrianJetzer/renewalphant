@@ -21,7 +21,7 @@ export const archivAbfrage = queryOptions({
   },
 });
 
-/** Was die Startseite braucht: Fristen, Ereignisse der nächsten 12 Monate und Kosten. Liegt unter „vertraege“, damit Änderungen sie mit auffrischen. */
+/** Was die Startseite braucht: Fristen, die nächsten Ereignisse jedes Vertrags und Kosten. Liegt unter „vertraege“, damit Änderungen sie mit auffrischen. */
 export const uebersichtAbfrage = queryOptions({
   queryKey: ['vertraege', 'uebersicht'],
   queryFn: async () => {
