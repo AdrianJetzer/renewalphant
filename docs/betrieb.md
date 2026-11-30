@@ -8,7 +8,7 @@ Push auf main ──► CI: Tests ──► Images nach GHCR (Tag = Commit-SHA) 
 Server
   Caddy des Servers :443 (TLS) ──Netz web──► waechter-caddy
 /srv/vertrags-waechter
-  waechter-caddy :80 ── waechter.2-29-223-205.sslip.io ──► frontend (statisches Bundle)
+  waechter-caddy :80 ── renewalphant.2-29-223-205.sslip.io ──► frontend (statisches Bundle)
                                                      └─► /api/* ► backend ── daten/waechter.db (SQLite)
                      ── ntfy.2-29-223-205.sslip.io ─────► ntfy (nur mit Anmeldung)
   Cron 02:30 ── backup.sh ──► backup/waechter-<Zeitpunkt>.db (die letzten 7)
@@ -40,14 +40,14 @@ Renewalphant läuft auf dem Specrun-Server (Hetzner, `2.29.223.205`). Die Namen 
 
 | Name | Zweck |
 |---|---|
-| `waechter.2-29-223-205.sslip.io` | die App (`APP_DOMAIN`) |
+| `renewalphant.2-29-223-205.sslip.io` | die App (`APP_DOMAIN`) |
 | `ntfy.2-29-223-205.sslip.io` | ntfy für Push (`NTFY_DOMAIN`) |
 
 Die Ports 80 und 443 gehören dem Caddy des Servers (`/opt/specrun/caddy`, Docker-Netz `web`). Er holt die Zertifikate bei Let's Encrypt und leitet beide Namen an unseren Caddy weiter, der ohne eigene Ports im selben Netz unter `waechter-caddy` hängt. Dafür bekommt `/opt/specrun/caddy/Caddyfile` einmal von Hand diesen Block, am Ende der Datei:
 
 ```
 # Renewalphant (deploy/server/ im Repo renewalphant): TLS hier, alles andere in dessen eigenem Caddy.
-waechter.2-29-223-205.sslip.io, ntfy.2-29-223-205.sslip.io {
+renewalphant.2-29-223-205.sslip.io, ntfy.2-29-223-205.sslip.io {
 	reverse_proxy waechter-caddy:80
 }
 ```
@@ -59,6 +59,30 @@ cd /opt/specrun/caddy && docker compose exec caddy caddy reload --config /etc/ca
 ```
 
 Bis Renewalphant zum ersten Mal läuft, antworten die beiden Namen mit 502. Heisst das Netz anders als `web`, steht sein Name als `PROXY_NETZ` in der `.env`.
+
+#### Adresse der App ändern
+
+So ist die App am 30.11.2026 von `waechter.2-29-223-205.sslip.io` auf `renewalphant.2-29-223-205.sslip.io` umgezogen. Eine Weiterleitung von der alten Adresse gibt es nicht; sie antwortet danach nicht mehr, auch nicht für Links in schon verschickten Benachrichtigungen. ntfy behält seinen Namen.
+
+1. Im Block oben in `/opt/specrun/caddy/Caddyfile` den alten Namen durch den neuen ersetzen und Caddy neu laden (Befehl oben). Caddy holt das Zertifikat für den neuen Namen selbst.
+
+   ```bash
+   sudo sed -i 's/waechter\.2-29-223-205\.sslip\.io/renewalphant.2-29-223-205.sslip.io/' /opt/specrun/caddy/Caddyfile
+   ```
+
+2. In `/srv/vertrags-waechter/.env` `APP_DOMAIN` auf den neuen Namen setzen. `APP_URL`, auf die Benachrichtigungen verlinken, leitet sich daraus ab.
+
+   ```bash
+   sed -i 's/^APP_DOMAIN=.*/APP_DOMAIN=renewalphant.2-29-223-205.sslip.io/' /srv/vertrags-waechter/.env
+   ```
+
+3. Den Stack mit der neuen `.env` neu starten:
+
+   ```bash
+   cd /srv/vertrags-waechter && docker compose up -d
+   ```
+
+4. Prüfen: `curl -sI https://renewalphant.2-29-223-205.sslip.io` antwortet mit 200, und eine Test-Benachrichtigung aus den Einstellungen verlinkt die neue Adresse. Das Session-Cookie gehört zur alten Adresse, also einmal neu anmelden; der Eintrag in der Authenticator-App bleibt gültig.
 
 ### E-Mail über Brevo
 
