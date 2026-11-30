@@ -236,7 +236,7 @@ function Kachel({ ereignis, mitJahr }: { ereignis: Ereignis; mitJahr: boolean })
 /** Unter bzw. über der Kachel: der Name des Vertrags, darunter der Betrag einer Zahlung oder die Art des Ereignisses. */
 function Beschriftung({ ereignis }: { ereignis: Ereignis }) {
   return (
-    <div className="rounded bg-background px-1 text-center text-[11px] leading-tight" style={{ maxWidth: KACHELABSTAND - 4 }}>
+    <div className="rounded bg-background px-0.5 text-center text-[11px] leading-tight" style={{ maxWidth: KACHELABSTAND }}>
       <div className="truncate font-semibold">{ereignis.name}</div>
       <div className="truncate text-muted-foreground">{zweiteZeile(ereignis)}</div>
     </div>
