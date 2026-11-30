@@ -38,8 +38,11 @@ export const wochentagLang = (d: Date, zeitzone = STANDARD_ZEITZONE) =>
 /** Heute als ISO-Datum in der Zeitzone aus den Einstellungen, z. B. für Formular-Vorgaben. */
 export const heuteIso = (zeitzone = STANDARD_ZEITZONE) => new Intl.DateTimeFormat('en-CA', { timeZone: zeitzone }).format(new Date());
 
-/** „13.10.“ */
-export const datumKurz = (iso: string) => datum(iso).slice(0, 6);
+/** Der Tag im Monat ohne führende Null: „2026-12-05“ → 5. */
+export const tagImMonat = (iso: string) => Number(iso.slice(8, 10));
+
+/** Das Jahr zweistellig: „2028-08-01“ → „28“. */
+export const jahrKurz = (iso: string) => iso.slice(2, 4);
 
 const MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 /** „Okt“ */

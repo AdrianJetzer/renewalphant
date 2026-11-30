@@ -19,7 +19,7 @@ export function Kopfkarte({ fristen }: { fristen: Frist[] }) {
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.7, ease: sanft }}
-      className="relative grid gap-6 overflow-hidden rounded-[24px] bg-[#121016] p-5 text-[#ECE8F2] shadow-[0_30px_60px_-30px_rgba(18,16,22,0.7)] ring-1 ring-white/[0.06] sm:p-7 md:grid-cols-[1.05fr_1fr] md:gap-8 dark:bg-[#0B0A0E] dark:ring-white/10"
+      className="relative grid gap-6 overflow-hidden rounded-[28px] bg-[#121016] p-5 text-[#ECE8F2] shadow-[0_30px_60px_-30px_rgba(18,16,22,0.7)] ring-1 ring-white/[0.06] sm:p-7 md:grid-cols-[1.05fr_1fr] md:gap-8 dark:bg-[#0B0A0E] dark:ring-white/10"
     >
       <div
         aria-hidden

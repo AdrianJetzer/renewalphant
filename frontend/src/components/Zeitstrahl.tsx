@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import type { Ereignis } from '@/api/client';
-import { datum, EREIGNIS, betragMitWaehrung, monatKurz } from '@/lib/format';
+import { datum, EREIGNIS, betragMitWaehrung, jahrKurz, monatKurz, tagImMonat } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { vertragsfarbe } from '@/lib/vertragsfarbe';
 
@@ -41,6 +41,8 @@ const MONATSABSTAND = 34;
 const SPAETER_LUECKE = 64;
 /** Abstand zweier Kacheln unter „Später“: halb so weit wie in einer Reihe, sie wechseln also die Seite. */
 const SPAETER_SCHRITT = KACHELABSTAND / 2;
+/** So weit nach dem Ende des Zeitraums beginnen die gestrichelte Linie und die Beschriftung „Später“. */
+const SPAETER_LINIE = 16;
 
 /**
  * Der Zeitstrahl der Startseite mit Überschrift und Schalter für den Zeitraum (docs/design/startseite.md):
@@ -85,14 +87,14 @@ function Schalter({ wert, aendern }: { wert: Zeitraum; aendern: (z: Zeitraum) =>
 function Strahl({ ereignisse, heute, zeitraum }: { ereignisse: Ereignis[]; heute: string; zeitraum: Zeitraum }) {
   const ende = plusMonate(heute, zeitraum);
   const gesamt = tageZwischen(heute, ende);
-  // Nach dem Zeitraum zählen nur Ereignisse von Laufzeitverträgen; Zahlungen kommen nie unter „Später“ (Glossar: Zeitraum).
+  // Nach dem Zeitraum zählt alles ausser Zahlungen; die kommen nie unter „Später“ (Glossar: Zeitraum).
   const spaeter = ereignisse.filter((e) => e.datum > ende && !istZahlung(e));
   const spaeterBreite = spaeter.length === 0 ? 0 : SPAETER_LUECKE + (spaeter.length - 1) * SPAETER_SCHRITT;
   const { rahmen, achse } = useAchsenbreite(spaeterBreite);
   const spaeterAb = LINKS + achse + SPAETER_LUECKE;
   const platziert = inReihen([
-    ...ereignisse.filter((e) => e.datum <= ende).map((e) => ({ ...e, x: LINKS + (e.tage / gesamt) * achse })),
-    ...spaeter.map((e, i) => ({ ...e, x: spaeterAb + i * SPAETER_SCHRITT })),
+    ...ereignisse.filter((e) => e.datum <= ende).map((e) => ({ ...e, x: LINKS + (e.tage / gesamt) * achse, imZeitraum: true })),
+    ...spaeter.map((e, i) => ({ ...e, x: spaeterAb + i * SPAETER_SCHRITT, imZeitraum: false })),
   ]);
   const reihenOben = Math.max(1, ...platziert.filter((e) => e.oben).map((e) => e.reihe + 1));
   const reihenUnten = Math.max(1, ...platziert.filter((e) => !e.oben).map((e) => e.reihe + 1));
@@ -102,7 +104,7 @@ function Strahl({ ereignisse, heute, zeitraum }: { ereignisse: Ereignis[]; heute
 
   return (
     <div ref={rahmen} className="ohne-scrollbalken -mx-5 mt-6 overflow-x-auto px-5 sm:-mx-8 sm:px-8">
-      <div className="relative" style={{ width: breite, height: hoehe }} role="list" aria-label={TEXTE[zeitraum].ereignisse}>
+      <div className="relative" style={{ width: breite, height: hoehe }} role="list" aria-label={spaeter.length > 0 ? `${TEXTE[zeitraum].ereignisse} und Späteres` : TEXTE[zeitraum].ereignisse}>
         <div
           aria-hidden
           className="absolute h-[2px] rounded-full bg-gradient-to-r from-violet-500 via-violet-400/40 to-stone-300/40 dark:to-white/10"
@@ -114,11 +116,11 @@ function Strahl({ ereignisse, heute, zeitraum }: { ereignisse: Ereignis[]; heute
             <div
               aria-hidden
               className="absolute border-t-2 border-dashed border-stone-300/60 dark:border-white/15"
-              style={{ left: LINKS + achse + 16, right: 0, top: linie - 1 }}
+              style={{ left: LINKS + achse + SPAETER_LINIE, right: 0, top: linie - 1 }}
             />
             <span
               className="absolute text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
-              style={{ left: LINKS + achse + 16, top: linie + 8 }}
+              style={{ left: LINKS + achse + SPAETER_LINIE, top: linie + 8 }}
             >
               Später
             </span>
@@ -167,9 +169,9 @@ function Strahl({ ereignisse, heute, zeitraum }: { ereignisse: Ereignis[]; heute
               style={{ ...(e.oben ? { bottom: hoehe - linie + 8 } : { top: linie + 26 }), left: e.x, zIndex: 100 - e.reihe }}
             >
               {!e.oben && verbinder}
-              {!e.oben && <Kachel ereignis={e} mitJahr={e.datum > ende} />}
+              {!e.oben && <Kachel ereignis={e} mitJahr={!e.imZeitraum} />}
               <Beschriftung ereignis={e} />
-              {e.oben && <Kachel ereignis={e} mitJahr={e.datum > ende} />}
+              {e.oben && <Kachel ereignis={e} mitJahr={!e.imZeitraum} />}
               {e.oben && verbinder}
             </motion.div>
           );
@@ -221,11 +223,11 @@ function Kachel({ ereignis, mitJahr }: { ereignis: Ereignis; mitJahr: boolean })
     >
       <span className="sr-only">am {datum(ereignis.datum)}</span>
       <span aria-hidden className={cn('tabular font-bold', istZahlung(ereignis) ? 'text-[13px]' : 'text-base')}>
-        {Number(ereignis.datum.slice(8, 10))}
+        {tagImMonat(ereignis.datum)}
       </span>
       <span aria-hidden className="mt-0.5 text-[9px] font-semibold uppercase tracking-wider">
         {monatKurz(ereignis.datum)}
-        {mitJahr && ` ${ereignis.datum.slice(2, 4)}`}
+        {mitJahr && ` ${jahrKurz(ereignis.datum)}`}
       </span>
     </span>
   );
@@ -236,13 +238,13 @@ function Beschriftung({ ereignis }: { ereignis: Ereignis }) {
   return (
     <div className="rounded bg-background px-1 text-center text-[11px] leading-tight" style={{ maxWidth: KACHELABSTAND - 4 }}>
       <div className="truncate font-semibold">{ereignis.name}</div>
-      <div className="whitespace-nowrap text-muted-foreground">{zweiteZeile(ereignis)}</div>
+      <div className="truncate text-muted-foreground">{zweiteZeile(ereignis)}</div>
     </div>
   );
 }
 
 /** Bei einer Zahlung der Betrag, sonst die Art („kündbar bis“, „verlängert sich“ …). */
-const zweiteZeile = (e: Ereignis) => (istZahlung(e) && e.betrag !== null ? betragMitWaehrung(e.betrag, e.waehrung) : EREIGNIS[e.art]);
+const zweiteZeile = (e: Ereignis) => (istZahlung(e) ? (e.betrag === null ? '' : betragMitWaehrung(e.betrag, e.waehrung)) : EREIGNIS[e.art]);
 
 const istZahlung = (e: Ereignis) => e.art === 'NAECHSTE_ZAHLUNG';
 

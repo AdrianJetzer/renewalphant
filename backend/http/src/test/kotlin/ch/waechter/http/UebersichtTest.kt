@@ -219,7 +219,7 @@ class UebersichtTest {
     fun `der Zeitstrahl bekommt die nächsten Ereignisse jedes Laufzeitvertrags, auch nach mehr als 12 Monaten`() =
         waechterTest(jetzt = Instant.parse("2026-01-13T08:00:00Z")) {
             post("/vertraege", befristet(vertragsbeginn = "2026-01-13", laufzeitMonate = 30)) // Laufzeitende 13.07.2028
-            // Wie ein Gym-Abo mit 24 Monaten Laufzeit: Kündigungsstichtag 13.02.2027, Laufzeitende 13.01.2028.
+            // Wie ein Fitnessstudio-Vertrag mit 24 Monaten Laufzeit: Kündigungsstichtag 13.02.2027, Laufzeitende 13.01.2028.
             post("/vertraege", automatischeVerlaengerung(vertragsbeginn = "2026-01-13", laufzeitMonate = 24, kuendigungsfrist = 11))
 
             val uebersicht = get("/uebersicht").objekt()

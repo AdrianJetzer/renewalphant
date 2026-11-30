@@ -9,12 +9,12 @@ Alle Varianten liegen auf dem Branch `prototype/startseite` (`npm --prefix proto
    - **links**: die nächste Frist als grosse Zahl („16 Tage“) mit „um *Vertrag* zu kündigen.“ bzw. „bis *Vertrag* ausläuft.“, dazu Stichtag und Folgen. Die Buttons „Kündigungsschreiben erzeugen“ und „Kündigung erfassen“ erscheinen nur, wenn die Frist innerhalb der Vorlaufzeit liegt.
    - **rechts**: „Als Nächstes“ mit den nächsten vier Fristen. Dringende haben violette Tageskacheln.
    - Steht nichts an, bleibt die Karte schwarz, aber ruhig: weisse Zahl, Label „Alles im Griff · nächste Frist“, keine Buttons.
-   - Die Karte ist kompakt, etwa halb so hoch wie im Prototyp: Tageszahl 96 px (Handy 72 px), Titel 28 px (Handy 24 px), Innenabstand und Abstände rund ein Drittel kleiner. (geändert am 30.11.2026)
+   - Die Karte ist kompakt, etwa halb so hoch wie im Prototyp: Tageszahl 96 px (Handy 72 px), Titel 28 px (Handy 24 px), Innenabstand und Abstände rund ein Drittel kleiner. Damit die Karte wirklich halb so hoch wird, sind auch die Zeilen unter „Als Nächstes“ enger und ihre Tageskacheln kleiner (44 statt 56 px). (geändert am 30.11.2026)
 2. **Die nächsten 4 Monate**: ein horizontaler Zeitstrahl mit weissen Kacheln, die das Datum in der Vertragsfarbe tragen (Tag gross, Monat klein darunter, geändert am 30.11.2026), abwechselnd über und unter der Linie. Dringende Kacheln haben einen violetten Ring, und die Monatsbeschriftungen stehen am Monatsersten.
    - Rechts neben der Überschrift wählt ein Segment-Schalter den Zeitraum: **1 Monat · 4 Monate · 12 Monate**, ohne Wahl 4 Monate. Der Browser merkt sich die letzte Wahl. Überschrift und Leertext passen sich an: „Der nächste Monat“ / „Die nächsten 4 Monate“ / „Die nächsten 12 Monate“, „Im nächsten Monat steht nichts an.“ / „In den nächsten 4 Monaten steht nichts an.“ (ergänzt am 30.11.2026)
    - Eine Kachel steht immer genau über bzw. unter ihrem Tag. Liegen Kacheln zu nah beieinander, weichen sie in eine weitere Reihe nach oben bzw. unten aus, nie zur Seite. Sonst rückt eine Kachel unter einen fremden Monat. (ergänzt am 30.11.2026)
    - Unter bzw. über jeder Kachel steht zuerst der Name des Vertrags (zu lang: gekürzt mit „…“), darunter bei einer Zahlung der Betrag, sonst die Art („kündbar bis“, „verlängert sich“, „läuft aus“). (geändert am 30.11.2026)
-   - Ereignisse eines Laufzeitvertrags, die nach dem Zeitraum liegen, stehen in einem abgesetzten Bereich **„Später“** rechts nach dem letzten Monat: nicht massstäblich, in zeitlicher Reihenfolge. Zahlungen kommen nie dorthin. So ist jeder Laufzeitvertrag immer auf dem Strahl. (ergänzt am 30.11.2026)
+   - Ereignisse, die nach dem Zeitraum liegen (alle ausser Zahlungen), stehen in einem abgesetzten Bereich **„Später“** rechts nach dem letzten Monat: nicht massstäblich, in zeitlicher Reihenfolge, mit Jahr beim Monat in der Kachel. Zahlungen kommen nie dorthin. So ist jeder Laufzeitvertrag immer auf dem Strahl. (ergänzt am 30.11.2026)
    - Welche Ereignisse ein Vertrag hat, steht im Glossar unter *Ereignis*: Kündigungsstichtag und Laufzeitende, Laufzeitende, nächste Zahlung oder Kündigungstermin.
    - Die **nächste Zahlung** einer Subscription hat eine eigene, ruhigere Kachel: kleiner, gestrichelter Rand, Datum in der Vertragsfarbe, darunter Name und Betrag. Sie ist nie dringend.
    - Das Laufzeitende eines Vertrags mit automatischer Verlängerung hat die normale Kachel ohne Ring, darunter „verlängert sich“.
@@ -26,7 +26,7 @@ Alle Varianten liegen auf dem Branch `prototype/startseite` (`npm --prefix proto
 
 ## Kopfleiste
 
-Links „Renewalphant.“, rechts Datum (nur wenn die Kopfleiste breit genug ist), ein violetter Button **„+ Vertrag erfassen“**, „Einstellungen“ und „Abmelden“. Auf dem Handy ist der Button nur ein rundes „+“ mit Tooltip, weil „+ Vertrag“ die Kopfleiste über 375 px hinaus verbreitert. Die leere Startseite behält ihren grossen Button „Ersten Vertrag erfassen“. (ergänzt am 30.11.2026)
+Links „Renewalphant.“, rechts Datum (nur wenn die Kopfleiste breit genug ist), ein violetter Button **„+ Vertrag erfassen“**, „Einstellungen“ und „Abmelden“. Auf dem Handy ist der Button nur ein rundes „+“ mit Tooltip, weil „+ Vertrag“ die Kopfleiste über 375 px hinaus verbreitert; dort sind auch Logo (22 px) und Text (13 px) etwas kleiner. Die leere Startseite behält ihren grossen Button „Ersten Vertrag erfassen“. (ergänzt am 30.11.2026)
 
 ## Gestaltung
 
