@@ -1,52 +1,52 @@
 # Renewalphant
 
-**A self-hosted watchdog for contract deadlines and recurring costs.** Renewalphant remembers when each of your contracts can be cancelled, warns you before a contract silently renews, and shows what your subscriptions and contracts cost per month, in one place, for one person.
+**Ein selbst gehosteter Wächter für Kündigungsfristen und laufende Kosten.** Renewalphant weiss, bis wann sich jeder deiner Verträge kündigen lässt, warnt dich, bevor sich ein Vertrag stillschweigend verlängert, und zeigt, was deine Subscriptions und Verträge im Monat kosten. Alles an einem Ort, für eine Person.
 
-![Renewalphant start page with sample data](docs/bilder/startseite.png)
+![Startseite von Renewalphant mit Beispieldaten](docs/bilder/startseite.png)
 
-> The app and its documentation are in German (Swiss spelling). Domain terms such as *Kündigungsstichtag* (last day to cancel) or *Laufzeitende* (end of term) are explained in the [glossary](GLOSSARY.md).
+Die Fachbegriffe wie *Kündigungsstichtag*, *Laufzeitende* oder *Subscription* sind im [Glossar](GLOSSARY.md) erklärt.
 
-## What it does
+## Was es kann
 
-- **Deadlines:** For every contract it works out the next *Kündigungsstichtag* (the last day a cancellation must reach the provider) and the end of the term, from the start date, term, notice period and renewal period. The start page leads with the most urgent deadline.
-- **Timeline:** A timeline shows what comes up in the next 1, 4 or 12 months: deadlines, ends of term and the next payment of each subscription. Deadlines further out appear under “Später” (later), so no contract drops off the radar.
-- **Costs:** Monthly and yearly totals in CHF, split into subscriptions and fixed-term contracts. Contracts in EUR or USD are converted with fixed rates you set yourself.
-- **Notifications:** Reminders before a deadline by e-mail and/or push ([ntfy](https://ntfy.sh)), at lead times you choose.
-- **Cancellation letter:** A ready-to-send cancellation letter as PDF or text, addressed to the provider and dated for the right deadline.
-- **Sign-in:** One user, password plus TOTP code from an authenticator app.
+- **Fristen:** Für jeden Vertrag berechnet Renewalphant aus Vertragsbeginn, Laufzeit, Kündigungsfrist und Verlängerungsperiode den nächsten Kündigungsstichtag (den letzten Tag, an dem die Kündigung beim Anbieter sein muss) und das Laufzeitende. Die Startseite beginnt mit der dringendsten Frist.
+- **Zeitstrahl:** Er zeigt, was in den nächsten 1, 4 oder 12 Monaten ansteht: Fristen, Laufzeitenden und die nächste Zahlung jeder Subscription. Was weiter weg liegt, steht unter „Später“. So fällt kein Vertrag aus dem Blick.
+- **Kosten:** Monats- und Jahreskosten in CHF, aufgeteilt in Subscriptions und Laufzeitverträge. Verträge in EUR oder USD werden mit festen Kursen umgerechnet, die du selbst festlegst.
+- **Benachrichtigungen:** Erinnerungen vor einer Frist per E-Mail und/oder Push ([ntfy](https://ntfy.sh)), mit Vorlaufzeiten nach deiner Wahl.
+- **Kündigungsschreiben:** Ein versandfertiges Kündigungsschreiben als PDF oder Text, an den Anbieter gerichtet und auf den richtigen Termin datiert.
+- **Anmeldung:** Ein Nutzer, Passwort plus TOTP-Code aus einer Authenticator-App.
 
-## Stack
+## Technik
 
-- **API first:** The HTTP API is specified in [`api/openapi.yaml`](api/openapi.yaml). The frontend's types are generated from it, and every backend response in the tests is validated against it ([ADR-0001](docs/adr/0001-openapi-first.md)).
-- **Backend:** Kotlin, Ktor, Exposed and Flyway on SQLite ([ADR-0002](docs/adr/0002-sqlite.md)), split into `fachschicht` (domain rules), `persistenz`, `benachrichtigung` and `http`.
-- **Frontend:** React, Vite, TanStack Router and Query, Tailwind CSS.
-- **Operations:** Docker Compose behind Caddy, deployed by GitHub Actions on every push to `main`, with nightly SQLite backups.
+- **API zuerst:** Die HTTP-API ist in [`api/openapi.yaml`](api/openapi.yaml) beschrieben. Das Frontend erzeugt seine Typen daraus, und die Tests prüfen jede Antwort des Backends dagegen ([ADR-0001](docs/adr/0001-openapi-first.md)).
+- **Backend:** Kotlin, Ktor, Exposed und Flyway auf SQLite ([ADR-0002](docs/adr/0002-sqlite.md)), aufgeteilt in `fachschicht` (die fachlichen Regeln), `persistenz`, `benachrichtigung` und `http`.
+- **Frontend:** React, Vite, TanStack Router und Query, Tailwind CSS.
+- **Betrieb:** Docker Compose hinter Caddy. GitHub Actions deployt bei jedem Push auf `main`, und jede Nacht wird die SQLite-Datenbank gesichert.
 
-The code uses German domain names on purpose ([ADR-0004](docs/adr/0004-deutsche-fachsprache-im-code.md)).
+Der Code verwendet bewusst die deutsche Fachsprache aus dem Glossar ([ADR-0004](docs/adr/0004-deutsche-fachsprache-im-code.md)).
 
-## Running it locally
+## Lokal starten
 
-You need JDK 21 and Node.js 24.
+Du brauchst JDK 21 und Node.js 24.
 
-1. Create an Argon2id hash for your password (the command is in [`docs/betrieb.md`](docs/betrieb.md), section *`.env` auf dem Server*) and export it:
+1. Einen Argon2id-Hash für dein Passwort erzeugen und exportieren. Der Befehl dafür steht in [`docs/betrieb.md`](docs/betrieb.md) im Abschnitt *`.env` auf dem Server*.
 
    ```bash
    export PASSWORT_HASH='$argon2id$v=19$m=…'
    ```
 
-2. Set up the TOTP secret once and add it to your authenticator app:
+2. Einmal das TOTP-Geheimnis einrichten und in der Authenticator-App erfassen:
 
    ```bash
    cd backend && ./gradlew :http:run --args=setup-totp
    ```
 
-3. Start the backend (port 8080, database in `backend/daten/`):
+3. Das Backend starten (Port 8080, Datenbank unter `backend/http/daten/`):
 
    ```bash
    cd backend && ./gradlew :http:run
    ```
 
-4. Start the frontend in a second terminal and open http://localhost:5173:
+4. In einem zweiten Terminal das Frontend starten und http://localhost:5173 öffnen:
 
    ```bash
    npm --prefix frontend install && npm --prefix frontend run dev
@@ -66,14 +66,14 @@ npm --prefix frontend run build
 bash deploy/test/betrieb-test.sh
 ```
 
-The backend tests run the real Ktor app in-process against a fresh SQLite file per test and check every response against the OpenAPI spec. The frontend build includes type generation and type checking. The last command tests the deploy and backup scripts.
+Die Backend-Tests starten die echte Ktor-App im Prozess, mit einer frischen SQLite-Datei pro Test, und prüfen jede Antwort gegen die OpenAPI-Spezifikation. Der Frontend-Build erzeugt die Typen und prüft sie. Der letzte Befehl testet die Skripte für Deploy und Backup.
 
-## Deployment
+## Betrieb
 
-How the server is set up, how deploys and backups work and how to restore: [`docs/betrieb.md`](docs/betrieb.md) (German).
+Wie der Server eingerichtet ist, wie Deploy und Backup funktionieren und wie man eine Sicherung zurückspielt: [`docs/betrieb.md`](docs/betrieb.md).
 
-## Further reading
+## Weiterlesen
 
-- [`GLOSSARY.md`](GLOSSARY.md): the domain language
-- [`docs/adr/`](docs/adr/): architecture decisions
-- [`docs/design/startseite.md`](docs/design/startseite.md): design of the start page
+- [`GLOSSARY.md`](GLOSSARY.md): die Fachsprache
+- [`docs/adr/`](docs/adr/): die Architekturentscheide
+- [`docs/design/startseite.md`](docs/design/startseite.md): die Gestaltung der Startseite
