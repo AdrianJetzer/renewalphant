@@ -8,3 +8,4 @@ backend/.kotlin/
 backend/**/build/
 backend/build/
 backend/http/daten/
+*.tsbuildinfo
