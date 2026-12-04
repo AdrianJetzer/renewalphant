@@ -1,7 +1,6 @@
 # Startseite: Gestaltungsentscheid
 
-Entschieden am 29.11.2026 per Wegwerf-Prototyp. Gewonnen hat Variante **G**.
-Alle Varianten liegen auf dem Branch `prototype/startseite` (`npm --prefix prototypes/startseite run dev`, dann `?variant=G`).
+Entschieden am 29.11.2026 per Wegwerf-Prototyp. Gewonnen hat Variante **G**. Der Prototyp wurde am 04.12.2026 gelöscht. Was er entschieden hat, steht in diesem Dokument.
 
 ## Aufbau von oben nach unten
 
