@@ -1,24 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { motion } from 'motion/react';
+import { Link } from '@tanstack/react-router';
 import type { Ereignis } from '@/api/client';
 import { datum, EREIGNIS, betragMitWaehrung, jahrKurz, monatKurz, tagImMonat } from '@/lib/format';
+import { ausschnitt, istZahlung, startseitenSuche, WAHLEN, type Monatsanfang, type Wahl } from '@/lib/ausschnitt';
 import { cn } from '@/lib/utils';
 import { vertragsfarbe } from '@/lib/vertragsfarbe';
 
-/** Wie weit der Strahl nach vorn reicht, in Monaten (Glossar: Zeitraum). */
-type Zeitraum = 1 | 4 | 12;
-/** Die Texte je Zeitraum, in der Reihenfolge des Schalters. */
-const TEXTE: Record<Zeitraum, { schalter: string; titel: string; ereignisse: string; leer: string }> = {
+/** Die Texte je Wahl des Schalters. */
+const TEXTE: Record<Wahl, { schalter: string; titel: string; ereignisse: string; leer: string }> = {
   1: { schalter: '1 Monat', titel: 'Der nächste Monat', ereignisse: 'Ereignisse des nächsten Monats', leer: 'Im nächsten Monat steht nichts an.' },
   4: { schalter: '4 Monate', titel: 'Die nächsten 4 Monate', ereignisse: 'Ereignisse der nächsten 4 Monate', leer: 'In den nächsten 4 Monaten steht nichts an.' },
   12: { schalter: '12 Monate', titel: 'Die nächsten 12 Monate', ereignisse: 'Ereignisse der nächsten 12 Monate', leer: 'In den nächsten 12 Monaten steht nichts an.' },
+  spaeter: { schalter: 'Später', titel: 'Später', ereignisse: 'Ereignisse nach dem nächsten Monat', leer: 'Nach dem nächsten Monat steht nichts an.' },
 };
-const ZEITRAEUME: Zeitraum[] = [1, 4, 12];
-const STANDARD: Zeitraum = 4;
-const SPEICHER = 'zeitstrahl.zeitraum';
 
-/** Die Achse ist mindestens so breit; ist weniger Platz da (Handy), lässt sich der Strahl wischen. */
-const MINDESTBREITE = 640;
+/** Erst ab dieser Fensterbreite (Tailwind `sm`) steht rechts der Bereich „Später“; darunter braucht der Zeitraum den Platz. */
+const BREIT_GENUG_FUER_SPAETER = '(min-width: 640px)';
 /** Platz links von „Heute“, damit eine Kachel am ersten Tag nicht über den Rand ragt. */
 const LINKS = 36;
 /** Platz rechts vom letzten Tag, damit Kachel und Beschriftung nicht abgeschnitten werden. */
@@ -35,12 +33,18 @@ const UNTEN = 128;
 const VERBINDER = 8;
 /** So weit rechts von „Heute“ beginnt frühestens eine Monatsbeschriftung, sonst überlappen die beiden. */
 const NACH_HEUTE = 40;
+/** Dasselbe unter „Später“, wo statt „Heute“ das breitere Startdatum („AB 06.01.“) steht. */
+const NACH_STARTDATUM = 64;
 /** Zwei Monatsbeschriftungen liegen mindestens so weit auseinander. */
 const MONATSABSTAND = 34;
+/** Dasselbe, wenn die Monatsnamen das Jahr tragen („JAN 27“). */
+const MONATSABSTAND_MIT_JAHR = 50;
 /** Lücke zwischen dem Ende des Zeitraums und der ersten Kachel unter „Später“. */
 const SPAETER_LUECKE = 64;
 /** Abstand zweier Kacheln unter „Später“: halb so weit wie in einer Reihe, sie wechseln also die Seite. */
 const SPAETER_SCHRITT = KACHELABSTAND / 2;
+/** Höchstens dieser Anteil der Breite gehört dem Bereich „Später“; sonst rücken seine Kacheln enger und weichen in weitere Reihen aus. */
+const SPAETER_HOECHSTENS = 0.4;
 /** So weit nach dem Ende des Zeitraums beginnen die gestrichelte Linie und die Beschriftung „Später“. */
 const SPAETER_LINIE = 16;
 
@@ -49,24 +53,23 @@ const SPAETER_LINIE = 16;
  * weisse Kacheln mit dem Datum in der Vertragsfarbe, darunter Name und Betrag bzw. Art, immer genau über bzw. unter ihrem Tag;
  * zu nahe Kacheln weichen in eine äussere Reihe aus.
  */
-export function Zeitstrahl({ ereignisse, heute }: { ereignisse: Ereignis[]; heute: string }) {
-  const [zeitraum, setZeitraum] = useGemerkterZeitraum();
+export function Zeitstrahl({ ereignisse, heute, wahl, waehlen }: { ereignisse: Ereignis[]; heute: string; wahl: Wahl; waehlen: (w: Wahl) => void }) {
   return (
     <section className="mt-16">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <h2 className="font-serif text-[34px] leading-none">{TEXTE[zeitraum].titel}</h2>
-        <Schalter wert={zeitraum} aendern={setZeitraum} />
+        <h2 className="font-serif text-[34px] leading-none">{TEXTE[wahl].titel}</h2>
+        <Schalter wert={wahl} aendern={waehlen} />
       </div>
-      <Strahl ereignisse={ereignisse} heute={heute} zeitraum={zeitraum} />
+      <Strahl ereignisse={ereignisse} heute={heute} wahl={wahl} />
     </section>
   );
 }
 
-function Schalter({ wert, aendern }: { wert: Zeitraum; aendern: (z: Zeitraum) => void }) {
+function Schalter({ wert, aendern }: { wert: Wahl; aendern: (w: Wahl) => void }) {
   return (
     <fieldset className="flex rounded-full bg-muted p-1 text-xs font-medium">
       <legend className="sr-only">Zeitraum</legend>
-      {ZEITRAEUME.map((z) => (
+      {WAHLEN.map((z) => (
         <label key={z} className="cursor-pointer">
           <input type="radio" name="zeitraum" className="peer sr-only" checked={wert === z} onChange={() => aendern(z)} />
           <span
@@ -84,17 +87,20 @@ function Schalter({ wert, aendern }: { wert: Zeitraum; aendern: (z: Zeitraum) =>
   );
 }
 
-function Strahl({ ereignisse, heute, zeitraum }: { ereignisse: Ereignis[]; heute: string; zeitraum: Zeitraum }) {
-  const ende = plusMonate(heute, zeitraum);
-  const gesamt = tageZwischen(heute, ende);
-  // Nach dem Zeitraum zählt alles ausser Zahlungen; die kommen nie unter „Später“ (Glossar: Zeitraum).
-  const spaeter = ereignisse.filter((e) => e.datum > ende && !istZahlung(e));
-  const spaeterBreite = spaeter.length === 0 ? 0 : SPAETER_LUECKE + (spaeter.length - 1) * SPAETER_SCHRITT;
-  const { rahmen, achse } = useAchsenbreite(spaeterBreite);
+function Strahl({ ereignisse, heute, wahl }: { ereignisse: Ereignis[]; heute: string; wahl: Wahl }) {
+  const { von, aufStrahl, spaeter: alleSpaeteren, monate } = ausschnitt(ereignisse, heute, wahl);
+  // Auf dem Handy fällt der Bereich rechts weg; die späteren Ereignisse zeigt dort der Schalter „Später“.
+  const spaeter = useMediaQuery(BREIT_GENUG_FUER_SPAETER) ? alleSpaeteren : [];
+  // Unter „Später“ beginnt der Strahl nicht heute, sondern am Ende des ersten Monats; dort steht das Startdatum.
+  const istSpaeter = wahl === 'spaeter';
+  const { rahmen, verfuegbar } = useVerfuegbareBreite();
+  const spaeterBreite = spaeter.length === 0 ? 0 : Math.min(SPAETER_LUECKE + (spaeter.length - 1) * SPAETER_SCHRITT, verfuegbar * SPAETER_HOECHSTENS);
+  const spaeterSchritt = spaeter.length < 2 ? 0 : Math.min(SPAETER_SCHRITT, (spaeterBreite - SPAETER_LUECKE) / (spaeter.length - 1));
+  const achse = Math.max(0, verfuegbar - LINKS - RAND - spaeterBreite);
   const spaeterAb = LINKS + achse + SPAETER_LUECKE;
   const platziert = inReihen([
-    ...ereignisse.filter((e) => e.datum <= ende).map((e) => ({ ...e, x: LINKS + (e.tage / gesamt) * achse, imZeitraum: true })),
-    ...spaeter.map((e, i) => ({ ...e, x: spaeterAb + i * SPAETER_SCHRITT, imZeitraum: false })),
+    ...aufStrahl.map((e) => ({ ...e, x: LINKS + e.anteil * achse, imZeitraum: true })),
+    ...spaeter.map((e, i) => ({ ...e, x: spaeterAb + i * spaeterSchritt, imZeitraum: false })),
   ]);
   const reihenOben = Math.max(1, ...platziert.filter((e) => e.oben).map((e) => e.reihe + 1));
   const reihenUnten = Math.max(1, ...platziert.filter((e) => !e.oben).map((e) => e.reihe + 1));
@@ -103,8 +109,8 @@ function Strahl({ ereignisse, heute, zeitraum }: { ereignisse: Ereignis[]; heute
   const breite = LINKS + achse + spaeterBreite + RAND;
 
   return (
-    <div ref={rahmen} className="ohne-scrollbalken -mx-5 mt-6 overflow-x-auto px-5 sm:-mx-8 sm:px-8">
-      <div className="relative" style={{ width: breite, height: hoehe }} role="list" aria-label={spaeter.length > 0 ? `${TEXTE[zeitraum].ereignisse} und Späteres` : TEXTE[zeitraum].ereignisse}>
+    <div ref={rahmen} className="mt-6">
+      <div className="relative" style={{ width: breite, height: hoehe }} role="list" aria-label={spaeter.length > 0 ? `${TEXTE[wahl].ereignisse} und Späteres` : TEXTE[wahl].ereignisse}>
         <div
           aria-hidden
           className="absolute h-[2px] rounded-full bg-gradient-to-r from-violet-500 via-violet-400/40 to-stone-300/40 dark:to-white/10"
@@ -128,9 +134,9 @@ function Strahl({ ereignisse, heute, zeitraum }: { ereignisse: Ereignis[]; heute
         )}
         <span aria-hidden className="absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary ring-4 ring-primary/15" style={{ left: LINKS, top: linie }} />
         <span className="absolute -translate-x-1/2 text-[10px] font-semibold uppercase tracking-wider text-primary" style={{ left: LINKS, top: linie + 8 }}>
-          Heute
+          {istSpaeter ? `ab ${datum(von).slice(0, 6)}` : 'Heute'}
         </span>
-        {monatsbeschriftungen(monatsanfaenge(heute, zeitraum, gesamt, achse)).map((m) => (
+        {monatsbeschriftungen(monate, achse, istSpaeter ? NACH_STARTDATUM : NACH_HEUTE).map((m) => (
             <span
               key={m.iso}
               aria-hidden
@@ -138,12 +144,13 @@ function Strahl({ ereignisse, heute, zeitraum }: { ereignisse: Ereignis[]; heute
               style={{ left: LINKS + m.x, top: linie + 8 }}
             >
               {monatKurz(m.iso)}
+              {m.mitJahr && ` ${jahrKurz(m.iso)}`}
             </span>
           ))}
         {/* Leer nur, wenn auch unter „Später“ nichts steht. */}
         {platziert.length === 0 && (
           <p className="absolute text-sm text-muted-foreground" style={{ left: 0, top: linie + 40 }}>
-            {TEXTE[zeitraum].leer}
+            {TEXTE[wahl].leer}
           </p>
         )}
         {platziert.map((e) => (
@@ -158,8 +165,8 @@ function Strahl({ ereignisse, heute, zeitraum }: { ereignisse: Ereignis[]; heute
           const verbinder = <Verbinder laenge={VERBINDER + e.reihe * REIHE} />;
           return (
             <motion.div
-              // Mit dem Zeitraum im Schlüssel blenden die Kacheln nach einem Wechsel neu ein; der Strahl selbst bleibt und behält seine Breite.
-              key={`${zeitraum}-${e.vertragId}-${e.art}`}
+              // Mit der Wahl im Schlüssel blenden die Kacheln nach einem Wechsel neu ein; der Strahl selbst bleibt und behält seine Breite.
+              key={`${wahl}-${e.vertragId}-${e.art}`}
               role="listitem"
               initial={{ opacity: 0, y: e.oben ? -8 : 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -169,9 +176,21 @@ function Strahl({ ereignisse, heute, zeitraum }: { ereignisse: Ereignis[]; heute
               style={{ ...(e.oben ? { bottom: hoehe - linie + 8 } : { top: linie + 26 }), left: e.x, zIndex: 100 - e.reihe }}
             >
               {!e.oben && verbinder}
-              {!e.oben && <Kachel ereignis={e} mitJahr={!e.imZeitraum} />}
-              <Beschriftung ereignis={e} />
-              {e.oben && <Kachel ereignis={e} mitJahr={!e.imZeitraum} />}
+              {/* Kachel und Beschriftung führen zusammen zu „Vertrag bearbeiten“; die Wahl reist mit, damit es danach hierher zurückgeht. */}
+              <Link
+                to="/vertraege/$id"
+                params={{ id: e.vertragId }}
+                search={{ zurueck: startseitenSuche(wahl).zeitraum }}
+                title={`${e.name} bearbeiten`}
+                className={cn(
+                  'flex items-center gap-1 rounded-2xl transition-transform duration-200 hover:-translate-y-0.5',
+                  'focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
+                  e.oben ? 'flex-col' : 'flex-col-reverse',
+                )}
+              >
+                <Beschriftung ereignis={e} />
+                <Kachel ereignis={e} mitJahr={istSpaeter || !e.imZeitraum} />
+              </Link>
               {e.oben && verbinder}
             </motion.div>
           );
@@ -217,7 +236,6 @@ function Kachel({ ereignis, mitJahr }: { ereignis: Ereignis; mitJahr: boolean })
       );
   return (
     <span
-      title={`${ereignis.name}: ${zweiteZeile(ereignis)} am ${datum(ereignis.datum)}`}
       className={cn('grid place-content-center bg-white text-center leading-none', form)}
       style={{ color: vertragsfarbe(ereignis.vertragId) }}
     >
@@ -238,7 +256,11 @@ function Beschriftung({ ereignis }: { ereignis: Ereignis }) {
   return (
     <div className="rounded bg-background px-0.5 text-center text-[11px] leading-tight" style={{ maxWidth: KACHELABSTAND }}>
       <div className="truncate font-semibold">{ereignis.name}</div>
-      <div className="truncate text-muted-foreground">{zweiteZeile(ereignis)}</div>
+      <div className="truncate text-muted-foreground">
+        {/* Bei einer Zahlung steht dort nur der Betrag; der Screenreader soll trotzdem die Art hören. */}
+        {istZahlung(ereignis) && <span className="sr-only">{EREIGNIS[ereignis.art]} </span>}
+        {zweiteZeile(ereignis)}
+      </div>
     </div>
   );
 }
@@ -246,76 +268,46 @@ function Beschriftung({ ereignis }: { ereignis: Ereignis }) {
 /** Bei einer Zahlung der Betrag, sonst die Art („kündbar bis“, „verlängert sich“ …). */
 const zweiteZeile = (e: Ereignis) => (istZahlung(e) ? (e.betrag === null ? '' : betragMitWaehrung(e.betrag, e.waehrung)) : EREIGNIS[e.art]);
 
-const istZahlung = (e: Ereignis) => e.art === 'NAECHSTE_ZAHLUNG';
-
-/** Die Breite der Achse: so viel Platz, wie der Rahmen nach [reserviert] (für „Später“) noch hat, mindestens [MINDESTBREITE]. */
-function useAchsenbreite(reserviert: number) {
+/** Die Breite des Rahmens, gemessen vor dem ersten Zeichnen und bei jeder Grössenänderung. Der Strahl passt sich ihr an und scrollt nie. */
+function useVerfuegbareBreite() {
   const rahmen = useRef<HTMLDivElement>(null);
   const [verfuegbar, setVerfuegbar] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = rahmen.current;
     if (!element) return;
+    setVerfuegbar(element.clientWidth);
     const beobachter = new ResizeObserver(([eintrag]) => setVerfuegbar(eintrag!.contentRect.width));
     beobachter.observe(element);
     return () => beobachter.disconnect();
   }, []);
-  return { rahmen, achse: Math.max(MINDESTBREITE, verfuegbar - LINKS - RAND - reserviert) };
+  return { rahmen, verfuegbar };
 }
 
-/** Der zuletzt gewählte Zeitraum aus dem Browser; fehlt er, ist er ungültig oder ist der Speicher gesperrt, gelten [STANDARD] Monate. */
-function useGemerkterZeitraum() {
-  const [zeitraum, setZeitraum] = useState<Zeitraum>(() => {
-    try {
-      const gespeichert = Number(localStorage.getItem(SPEICHER));
-      return ZEITRAEUME.find((z) => z === gespeichert) ?? STANDARD;
-    } catch {
-      return STANDARD;
-    }
-  });
-  const aendern = (z: Zeitraum) => {
-    setZeitraum(z);
-    try {
-      localStorage.setItem(SPEICHER, String(z));
-    } catch {
-      // Ohne Speicher gilt die Wahl, solange die Seite offen ist.
-    }
-  };
-  return [zeitraum, aendern] as const;
+/** Ob die Media-Query [abfrage] gerade zutrifft; folgt Änderungen der Fenstergrösse. */
+function useMediaQuery(abfrage: string) {
+  return useSyncExternalStore(
+    (melden) => {
+      const liste = window.matchMedia(abfrage);
+      liste.addEventListener('change', melden);
+      return () => liste.removeEventListener('change', melden);
+    },
+    () => window.matchMedia(abfrage).matches,
+  );
 }
 
 const Verbinder = ({ laenge }: { laenge: number }) => <span aria-hidden className="w-px shrink-0 bg-foreground/20" style={{ height: laenge }} />;
 
 /**
- * Wo die Monatsnamen stehen: am Monatsersten. Liegt er zu nah bei „Heute“, rückt sein Name knapp rechts daneben,
- * damit auch bei kurzem Zeitraum ein Monat dasteht; käme er so dem nächsten Monatsnamen zu nah, entfällt er.
+ * Wo die Monatsnamen stehen: am Monatsersten. Liegt er zu nah beim Anfang, rückt sein Name knapp rechts daneben,
+ * damit auch bei kurzem Zeitraum ein Monat dasteht. Von links nach rechts bleibt jeder Name, der vom zuletzt gezeigten
+ * genug Abstand hat; so bleiben auch auf schmalem Strahl regelmässig Monate stehen. Mit Jahr ist der Name breiter.
  */
-function monatsbeschriftungen(anfaenge: { iso: string; x: number }[]) {
-  return anfaenge
-    .map((m) => ({ ...m, x: Math.max(m.x, NACH_HEUTE) }))
-    .filter((m, i, alle) => alle[i + 1] === undefined || alle[i + 1]!.x - m.x >= MONATSABSTAND);
-}
-
-/** Die Monatsersten innerhalb des Zeitraums, mit ihrer x-Position ab „Heute“. */
-function monatsanfaenge(heute: string, zeitraum: Zeitraum, gesamt: number, achse: number) {
-  const ergebnis: { iso: string; x: number }[] = [];
-  for (let m = 1; m <= zeitraum; m++) {
-    const erster = plusMonate(heute, m).slice(0, 8) + '01';
-    const tage = tageZwischen(heute, erster);
-    if (tage > 0 && tage < gesamt) ergebnis.push({ iso: erster, x: (tage / gesamt) * achse });
+function monatsbeschriftungen(monate: Monatsanfang[], achse: number, abAnfang: number) {
+  const gezeigt: (Monatsanfang & { x: number })[] = [];
+  for (const m of monate) {
+    const x = Math.max(m.anteil * achse, abAnfang);
+    const vorige = gezeigt.at(-1);
+    if (vorige === undefined || x - vorige.x >= (m.mitJahr ? MONATSABSTAND_MIT_JAHR : MONATSABSTAND)) gezeigt.push({ ...m, x });
   }
-  return ergebnis;
-}
-
-// Nur fürs Layout: Die Tage bis zu jedem Ereignis liefert das Backend.
-const utc = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
-const tageZwischen = (von: string, bis: string) => Math.round((utc(bis) - utc(von)) / 86_400_000);
-/** Monate addieren. Gibt es den Tag im Zielmonat nicht, gilt der Monatsletzte (31.01. + 1 Monat = 28.02.). */
-function plusMonate(iso: string, monate: number) {
-  const d = new Date(utc(iso));
-  const tag = d.getUTCDate();
-  d.setUTCDate(1);
-  d.setUTCMonth(d.getUTCMonth() + monate);
-  const letzter = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
-  d.setUTCDate(Math.min(tag, letzter));
-  return d.toISOString().slice(0, 10);
+  return gezeigt;
 }

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Eingabefehler, einstellungenAbfrage, vertragSpeichern } from '@/api/abfragen';
 import type { Benachrichtigungskanalart, Einstellungen, Kuendigungsfrist, Laufzeitmodell, Vertrag, VertragEingabe, Waehrung, Zahlungsintervall } from '@/api/client';
+import { startseitenSuche, type Wahl } from '@/lib/ausschnitt';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Feld, Meldung } from '@/components/Feld';
@@ -126,7 +127,8 @@ const zuEingabe = (w: Werte): VertragEingabe => ({
       : null,
 });
 
-export function VertragFormular({ vertrag }: { vertrag?: Vertrag }) {
+/** [zurueck]: die Wahl des Zeitstrahls, von dem man kam; Speichern und Abbrechen führen dorthin zurück. */
+export function VertragFormular({ vertrag, zurueck }: { vertrag?: Vertrag; zurueck?: Wahl }) {
   const einstellungen = useQuery(einstellungenAbfrage).data;
   const zeitzone = einstellungen?.zeitzone;
   const standard = einstellungen?.benachrichtigung.standardBenachrichtigungskanaele.map((k) => BENACHRICHTIGUNGSKANALNAME[k]).join(' und ');
@@ -138,7 +140,7 @@ export function VertragFormular({ vertrag }: { vertrag?: Vertrag }) {
     mutationFn: (eingabe: VertragEingabe) => vertragSpeichern(vertrag?.id, eingabe),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['vertraege'] });
-      await navigate({ to: '/' });
+      await navigate({ to: '/', search: startseitenSuche(zurueck) });
     },
   });
   const fehler = speichern.error instanceof Eingabefehler ? speichern.error.fehler : {};
@@ -342,7 +344,7 @@ export function VertragFormular({ vertrag }: { vertrag?: Vertrag }) {
         <Button type="submit" disabled={speichern.isPending}>
           {vertrag ? 'Änderungen speichern' : 'Vertrag erfassen'}
         </Button>
-        <Button type="button" variant="ghost" onClick={() => navigate({ to: '/' })}>
+        <Button type="button" variant="ghost" onClick={() => navigate({ to: '/', search: startseitenSuche(zurueck) })}>
           Abbrechen
         </Button>
       </div>

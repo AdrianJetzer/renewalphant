@@ -6,12 +6,14 @@ import { Kopf } from '@/components/Kopf';
 import { KuendigungAbschnitt } from '@/components/KuendigungAbschnitt';
 import { KuendigungsschreibenAbschnitt } from '@/components/KuendigungsschreibenAbschnitt';
 import { VertragFormular } from '@/components/VertragFormular';
+import { startseitenSuche, type Wahl } from '@/lib/ausschnitt';
 
-function Rahmen({ titel, children }: { titel: ReactNode; children: ReactNode }) {
+/** [zurueck]: die Wahl des Zeitstrahls, von dem man kam; „← Übersicht“ führt dorthin zurück. */
+function Rahmen({ titel, zurueck, children }: { titel: ReactNode; zurueck?: Wahl; children: ReactNode }) {
   return (
     <div className="mx-auto min-h-screen max-w-xl px-5 pb-24 sm:px-8">
       <Kopf heute={new Date()} />
-      <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
+      <Link to="/" search={startseitenSuche(zurueck)} className="text-sm text-muted-foreground hover:text-foreground">
         ← Übersicht
       </Link>
       <h1 className="mt-6 mb-8 font-serif text-[40px] leading-none sm:text-[48px]">{titel}</h1>
@@ -30,7 +32,7 @@ export function VertragNeu() {
   );
 }
 
-export function VertragBearbeiten({ id, schreiben, kuendigen }: { id: string; schreiben: boolean; kuendigen: boolean }) {
+export function VertragBearbeiten({ id, schreiben, kuendigen, zurueck }: { id: string; schreiben: boolean; kuendigen: boolean; zurueck?: Wahl }) {
   const vertrag = useQuery(vertragAbfrage(id));
   const [kuendigungOffen, setKuendigungOffen] = useState(kuendigen);
   const kuendigung = useRef<HTMLDivElement>(null);
@@ -39,7 +41,7 @@ export function VertragBearbeiten({ id, schreiben, kuendigen }: { id: string; sc
     if (kuendigen && vertrag.data) kuendigung.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [kuendigen, vertrag.data?.id]);
   return (
-    <Rahmen titel={vertrag.data ? <em className="italic">{vertrag.data.name}</em> : 'Vertrag'}>
+    <Rahmen titel={vertrag.data ? <em className="italic">{vertrag.data.name}</em> : 'Vertrag'} zurueck={zurueck}>
       {vertrag.isError && <p className="text-muted-foreground">{vertrag.error.message}</p>}
       {vertrag.data && (
         <>
@@ -56,7 +58,7 @@ export function VertragBearbeiten({ id, schreiben, kuendigen }: { id: string; sc
           <div ref={kuendigung}>
             <KuendigungAbschnitt key={`${vertrag.data.id}-${vertrag.data.status}`} vertrag={vertrag.data} offen={kuendigungOffen} setOffen={setKuendigungOffen} />
           </div>
-          <VertragFormular key={vertrag.data.id} vertrag={vertrag.data} />
+          <VertragFormular key={vertrag.data.id} vertrag={vertrag.data} zurueck={zurueck} />
         </>
       )}
     </Rahmen>

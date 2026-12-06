@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { archivAbfrage, uebersichtAbfrage, vertraegeAbfrage } from '@/api/abfragen';
 import { Kopf } from '@/components/Kopf';
 import { Kopfkarte } from '@/components/Kopfkarte';
@@ -7,6 +7,7 @@ import { Kostenleiste } from '@/components/Kostenleiste';
 import { Liste } from '@/components/Liste';
 import { Zeitstrahl } from '@/components/Zeitstrahl';
 import { buttonVariants } from '@/components/ui/button';
+import { STANDARD_WAHL, startseitenSuche, type Wahl } from '@/lib/ausschnitt';
 
 /** Startseite nach Variante G (docs/design/startseite.md): Kopfkarte, Zeitstrahl, dann Kosten und Listen. */
 export function Startseite() {
@@ -17,6 +18,10 @@ export function Startseite() {
   const subscriptions = laufend.filter((v) => v.gruppe === 'SUBSCRIPTION');
   const laufzeitvertraege = laufend.filter((v) => v.gruppe === 'LAUFZEITVERTRAG');
   const u = uebersicht.data;
+  const wahl = useSearch({ from: '/' }).zeitraum ?? STANDARD_WAHL;
+  const navigate = useNavigate({ from: '/' });
+  // Der Schalter wechselt nur die Wahl des Zeitstrahls; die Seite bleibt, wo sie ist.
+  const waehlen = (w: Wahl) => navigate({ search: startseitenSuche(w), resetScroll: false });
 
   return (
     <div className="mx-auto min-h-screen max-w-4xl px-5 pb-36 sm:px-8">
@@ -28,7 +33,7 @@ export function Startseite() {
         {laufend.length > 0 && (
           <>
             {u && <Kopfkarte fristen={u.fristen} />}
-            {u && <Zeitstrahl ereignisse={u.ereignisse} heute={u.heute} />}
+            {u && <Zeitstrahl ereignisse={u.ereignisse} heute={u.heute} wahl={wahl} waehlen={waehlen} />}
             {u && (
               <div className="mt-16">
                 <Kostenleiste kosten={u.kosten} vertraege={laufend} />

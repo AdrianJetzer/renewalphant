@@ -20,9 +20,14 @@ export function Kopf({ heute }: { heute: Date }) {
 
   return (
     <header className="@container flex items-center justify-between gap-3 py-6 text-[13px] sm:gap-4 sm:text-sm">
-      <span className="font-serif text-[22px] leading-none tracking-tight sm:text-[26px]">
+      {/* Immer zur Startseite mit 1 Monat, auch von der Startseite mit anderer Wahl aus. */}
+      <Link
+        to="/"
+        search={{}}
+        className="rounded-sm font-serif text-[22px] leading-none tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-[26px]"
+      >
         Renewalphant<span className="text-primary">.</span>
-      </span>
+      </Link>
       <span className="flex items-center gap-3 text-muted-foreground sm:gap-4">
         {/* Nur, wenn die Kopfleiste breit genug ist; manche Seiten sind schmaler als der Bildschirm. */}
         <span className="hidden whitespace-nowrap @2xl:inline">{wochentagLang(heute, zeitzone)}</span>

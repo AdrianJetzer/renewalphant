@@ -91,14 +91,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Der Zeitstrahl lässt sich wischen, ohne Scrollbalken. */
-.ohne-scrollbalken {
-  scrollbar-width: none;
-}
-.ohne-scrollbalken::-webkit-scrollbar {
-  display: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
