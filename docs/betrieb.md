@@ -103,9 +103,10 @@ Mit einer eigenen Domain geht es so:
    - **DMARC**: TXT-Eintrag `_dmarc` mit `v=DMARC1; p=quarantine; rua=mailto:ich@example.ch`. Wer vorsichtig anfangen will, nimmt zuerst `p=none` und wechselt, sobald die Berichte sauber sind.
    - Den Code für die Bestätigung der Domain (`brevo-code:…`) eintragen, falls Brevo ihn verlangt.
 3. Unter *SMTP & API → SMTP* steht der SMTP-Login (`SMTP_BENUTZER`). Dort legst du auch einen SMTP-Schlüssel an (`SMTP_PASSWORT`).
-4. `SMTP_ABSENDER` ist eine Adresse auf der bestätigten Domain, z. B. `waechter@example.ch`.
+4. `SMTP_ABSENDER` ist eine Adresse auf der bestätigten Domain, z. B. `waechter@example.ch`. Nur die nackte Adresse: keine spitzen Klammern, keine Anführungszeichen, kein Name davor (den Namen „Renewalphant“ setzt das Backend selbst). Sonst antwortet Brevo mit `501 5.5.2 Was expecting MAIL arg syntax of FROM:<address>`.
+5. Brevo nimmt SMTP-Verbindungen nur von freigegebenen IP-Adressen an. Unter *Security → Authorized IPs* die ausgehende Adresse des Servers eintragen (bei IPv6 auch diese). Welche das ist, zeigt auf dem Server `curl -4 -s https://ifconfig.me; echo; curl -6 -s --max-time 5 https://ifconfig.me; echo`. Fehlt die Freigabe, antwortet Brevo mit `525 5.7.1 Unauthorized IP address`; meist schickt Brevo dann auch eine Mail mit einem Link, über den man die Adresse direkt freigibt. Die IP-Sperre ganz abzuschalten ist keine gute Idee: Dann kann jeder mit dem SMTP-Schlüssel von überall Mails verschicken.
 
-Ob es funktioniert, zeigt nach dem ersten Deploy der Knopf „Test-E-Mail senden“ in den Einstellungen.
+Ob es funktioniert, zeigt nach dem ersten Deploy der Knopf „Test-E-Mail senden“ in den Einstellungen. Nach einer Änderung in der `.env` braucht es `docker compose up -d`, nach einer Freigabe in Brevo nicht.
 
 ### `.env` auf dem Server
 
