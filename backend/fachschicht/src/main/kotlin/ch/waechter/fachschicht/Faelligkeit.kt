@@ -4,7 +4,10 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 
 /** Wozu eine Benachrichtigung verschickt wird. */
-enum class Anlass { KUENDIGUNGSERINNERUNG, ABLAUFBENACHRICHTIGUNG }
+enum class Anlass { KUENDIGUNGSERINNERUNG, ABLAUFBENACHRICHTIGUNG, ZAHLUNGSERINNERUNG }
+
+/** Die Zahlungserinnerung kommt immer genau so viele Tage vor der nächsten Zahlung; sie ist nicht einstellbar. */
+const val ZAHLUNGSERINNERUNG_VORLAUFZEIT = 1
 
 /** Ein Eintrag im Benachrichtigungsprotokoll: Was hier steht, geht nie ein zweites Mal hinaus. */
 data class Protokolleintrag(
@@ -34,7 +37,7 @@ data class FaelligeBenachrichtigung(
 
 /**
  * Fällig ist eine Benachrichtigung, wenn der Vertrag aktiv ist, `Bezugsdatum − Vorlaufzeit ≤ heute ≤ Bezugsdatum` gilt
- * und sie noch nicht im Benachrichtigungsprotokoll steht. Jeder Benachrichtigungskanal zählt für sich: der des Vertrags,
+ * (bei Anlässen ohne Nachholen nur `heute = Bezugsdatum − Vorlaufzeit`) und sie noch nicht im Benachrichtigungsprotokoll steht. Jeder Benachrichtigungskanal zählt für sich: der des Vertrags,
  * sonst der Standard-Benachrichtigungskanal. Benachrichtigungskanäle ohne Empfänger fallen weg.
  */
 fun faelligeBenachrichtigungen(
@@ -48,25 +51,32 @@ fun faelligeBenachrichtigungen(
     return vertraege.flatMap { vertrag ->
         val benachrichtigungskanaele = (vertrag.benachrichtigungskanaele ?: standard).filter { empfaenger.hat(it) }
         val auswertung = vertrag.auswerten(heute)
-        val (anlass, bezugsdatum, vorlaufzeiten) = vertrag.bezug(auswertung, einstellungen.vorlaufzeiten) ?: return@flatMap emptyList()
-        val tage = heute.daysUntil(bezugsdatum)
-        val imFenster = vorlaufzeiten.filter { tage in 0..it }
-        benachrichtigungskanaele.mapNotNull { art ->
-            val offen = imFenster.filterNot { protokolliert(Protokolleintrag(vertrag.id, anlass, bezugsdatum, it, art)) }
-            if (offen.isEmpty()) null else FaelligeBenachrichtigung(vertrag, auswertung, anlass, bezugsdatum, tage, art, offen)
+        vertrag.bezuege(auswertung, einstellungen.vorlaufzeiten).flatMap { (anlass, bezugsdatum, vorlaufzeiten, nachholen) ->
+            val tage = heute.daysUntil(bezugsdatum)
+            val imFenster = vorlaufzeiten.filter { if (nachholen) tage in 0..it else tage == it }
+            benachrichtigungskanaele.mapNotNull { art ->
+                val offen = imFenster.filterNot { protokolliert(Protokolleintrag(vertrag.id, anlass, bezugsdatum, it, art)) }
+                if (offen.isEmpty()) null else FaelligeBenachrichtigung(vertrag, auswertung, anlass, bezugsdatum, tage, art, offen)
+            }
         }
     }
 }
 
-private data class Bezug(val anlass: Anlass, val bezugsdatum: LocalDate, val vorlaufzeiten: List<Int>)
+/** Worauf sich ein Anlass bezieht. Mit [nachholen] holt der nächste Lauf Verpasstes bis zum Bezugsdatum nach. */
+private data class Bezug(val anlass: Anlass, val bezugsdatum: LocalDate, val vorlaufzeiten: List<Int>, val nachholen: Boolean)
 
-/** Nur aktive Laufzeitverträge haben einen Bezug: Subscriptions und gekündigte oder beendete Verträge lösen nichts aus. */
-private fun Vertrag.bezug(a: Auswertung, vorlaufzeiten: Vorlaufzeiten): Bezug? {
-    if (a.status != Status.AKTIV) return null
+/**
+ * Nur aktive Verträge haben Bezüge; gekündigte und beendete lösen nichts aus. Eine Subscription erinnert an ihre nächste Zahlung,
+ * ohne Nachholen: Wurde der Tag davor verpasst, fällt die Zahlungserinnerung weg.
+ */
+private fun Vertrag.bezuege(a: Auswertung, vorlaufzeiten: Vorlaufzeiten): List<Bezug> {
+    if (a.status != Status.AKTIV) return emptyList()
     return when (laufzeitmodell) {
-        is Laufzeitmodell.AutomatischeVerlaengerung -> a.kuendigungsstichtag?.let { Bezug(Anlass.KUENDIGUNGSERINNERUNG, it, vorlaufzeiten.kuendigungserinnerung) }
-        is Laufzeitmodell.Befristet -> a.laufzeitende?.let { Bezug(Anlass.ABLAUFBENACHRICHTIGUNG, it, vorlaufzeiten.ablaufbenachrichtigung) }
-        Laufzeitmodell.JederzeitKuendbar -> null
+        is Laufzeitmodell.AutomatischeVerlaengerung -> listOfNotNull(a.kuendigungsstichtag?.let { Bezug(Anlass.KUENDIGUNGSERINNERUNG, it, vorlaufzeiten.kuendigungserinnerung, nachholen = true) })
+        is Laufzeitmodell.Befristet -> listOfNotNull(a.laufzeitende?.let { Bezug(Anlass.ABLAUFBENACHRICHTIGUNG, it, vorlaufzeiten.ablaufbenachrichtigung, nachholen = true) })
+        Laufzeitmodell.JederzeitKuendbar -> listOfNotNull(
+            a.naechsteZahlung?.let { Bezug(Anlass.ZAHLUNGSERINNERUNG, it, listOf(ZAHLUNGSERINNERUNG_VORLAUFZEIT), nachholen = false) },
+        )
     }
 }
 

@@ -151,15 +151,19 @@ _Avoid_: Reminder, Fristwarnung
 Ein Hinweis an den Nutzer vor dem Laufzeitende eines befristeten Vertrags. Eine Frist gibt es dabei nicht. Er soll den Nutzer nur entscheiden lassen, ob er neu abschließt.
 _Avoid_: Ablaufwarnung, Kündigungserinnerung (für befristete Verträge)
 
+**Zahlungserinnerung**:
+Ein Hinweis an den Nutzer am Tag vor der nächsten Zahlung einer aktiven Subscription, mit Betrag und Datum. Sie gilt für alle Subscriptions, nicht für gekündigte. Wurde der Tag davor verpasst, fällt sie weg und wird nicht nachgeholt.
+_Avoid_: Zahlungshinweis, Abbuchungserinnerung
+
 **Anlass**:
-Wozu eine Benachrichtigung verschickt wird: Kündigungserinnerung oder Ablaufbenachrichtigung.
+Wozu eine Benachrichtigung verschickt wird: Kündigungserinnerung, Ablaufbenachrichtigung oder Zahlungserinnerung.
 _Avoid_: Typ, Grund
 
 **Bezugsdatum**:
-Der Tag, auf den sich eine Benachrichtigung bezieht: der Kündigungsstichtag bei der Kündigungserinnerung, das Laufzeitende bei der Ablaufbenachrichtigung. Nach einer Verlängerung gibt es ein neues Bezugsdatum und damit neue Benachrichtigungen.
+Der Tag, auf den sich eine Benachrichtigung bezieht: der Kündigungsstichtag bei der Kündigungserinnerung, das Laufzeitende bei der Ablaufbenachrichtigung, die nächste Zahlung bei der Zahlungserinnerung. Nach einer Verlängerung gibt es ein neues Bezugsdatum und damit neue Benachrichtigungen.
 
 **Fällig**:
-Eine Benachrichtigung ist fällig, wenn der Vertrag aktiv ist, heute zwischen Bezugsdatum minus Vorlaufzeit und dem Bezugsdatum liegt und sie noch nicht im Benachrichtigungsprotokoll steht. Was ein Ausfall verpasst hat, holt der nächste Lauf so nach.
+Eine Benachrichtigung ist fällig, wenn der Vertrag aktiv ist, heute zwischen Bezugsdatum minus Vorlaufzeit und dem Bezugsdatum liegt und sie noch nicht im Benachrichtigungsprotokoll steht. Was ein Ausfall verpasst hat, holt der nächste Lauf so nach. Ausnahme ist die Zahlungserinnerung: Sie ist nur genau am Tag vor der nächsten Zahlung fällig.
 
 **Benachrichtigungsprotokoll**:
 Die Liste der verschickten Benachrichtigungen, je Vertrag, Anlass, Bezugsdatum, Vorlaufzeit und Benachrichtigungskanal. Was darin steht, geht nie ein zweites Mal hinaus; was beim Versand scheiterte, steht nicht darin und wird erneut versucht.
@@ -177,7 +181,7 @@ Der Weg, auf dem eine Benachrichtigung den Nutzer erreicht: E-Mail oder Push (ü
 _Avoid_: Kanal (ohne Zusatz), Notification-Channel
 
 **Vorlaufzeit**:
-Wie viele Tage vor dem Kündigungsstichtag oder dem Laufzeitende eine Benachrichtigung verschickt wird. Es kann mehrere geben, je eine Benachrichtigung (Standard: 30 und 7 Tage vor dem Kündigungsstichtag, 30 Tage vor dem Laufzeitende). Sie gelten gleich für alle Verträge.
+Wie viele Tage vor dem Bezugsdatum eine Benachrichtigung verschickt wird. Es kann mehrere geben, je eine Benachrichtigung (Standard: 30 und 7 Tage vor dem Kündigungsstichtag, 30 Tage vor dem Laufzeitende). Sie gelten gleich für alle Verträge. Die Zahlungserinnerung hat keine einstellbare Vorlaufzeit: Sie kommt immer 1 Tag vorher.
 _Avoid_: Vorwarnzeit, Offset
 
 ### Zugang

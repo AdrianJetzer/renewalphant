@@ -136,8 +136,8 @@ class BenachrichtigungTest {
         }
 
     @Test
-    fun `gekündigte Verträge und Subscriptions lösen nichts aus`() =
-        waechterTest(jetzt = Instant.parse("2026-09-13T08:00:00Z")) {
+    fun `gekündigte Verträge lösen nichts aus, Subscriptions ausserhalb des Tags vor der Zahlung auch nicht`() =
+        waechterTest(jetzt = Instant.parse("2026-09-13T08:00:00Z")) { // Netflix zahlt am 12., die Zahlungserinnerung kam also gestern
             perEmail()
             val id = fitnesspark()
             post("/vertraege/$id/kuendigung", rohtext = "")

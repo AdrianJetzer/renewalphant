@@ -4,6 +4,7 @@ import ch.waechter.fachschicht.Anlass
 import ch.waechter.fachschicht.Benachrichtigungskanalart
 import ch.waechter.fachschicht.FaelligeBenachrichtigung
 import ch.waechter.fachschicht.Waehrung
+import ch.waechter.fachschicht.Zahlungsintervall
 import ch.waechter.fachschicht.verlaengerung
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -46,7 +47,28 @@ fun FaelligeBenachrichtigung.alsBenachrichtigung(appUrl: String): Benachrichtigu
             ).joinToString("\n"),
             link = link,
         )
+        Anlass.ZAHLUNGSERINNERUNG -> {
+            val betrag = betragMitWaehrung(vertrag.betrag, vertrag.waehrung)
+            Benachrichtigung(
+                betreff = "Morgen: $name, $betrag",
+                text = listOf(
+                    "Morgen, am ${datum(bezugsdatum)}, wird für $name $betrag fällig (${intervall(vertrag.zahlungsintervall)}). $name ist jederzeit kündbar.",
+                    "",
+                    "Zum Vertrag: $link",
+                ).joinToString("\n"),
+                link = link,
+            )
+        }
     }
+}
+
+/** Das Zahlungsintervall, wie es im Satz steht: „fällig (monatlich)“. */
+private fun intervall(z: Zahlungsintervall) = when (z) {
+    Zahlungsintervall.MONATLICH -> "monatlich"
+    Zahlungsintervall.QUARTALSWEISE -> "quartalsweise"
+    Zahlungsintervall.HALBJAEHRLICH -> "halbjährlich"
+    Zahlungsintervall.JAEHRLICH -> "jährlich"
+    Zahlungsintervall.EINMALIG -> "einmalig" // nur bei befristeten Verträgen, die keine Zahlungserinnerung bekommen
 }
 
 /** Die Test-Benachrichtigung aus den Einstellungen. Sie kommt nicht ins Benachrichtigungsprotokoll. */
